@@ -234,4 +234,30 @@ describe("Pagination", () => {
         expect(comp.currentPage).toBe(2);
         expect(pagination.page).toBe(2);
     });
+
+    it("should clamp the page using the current page size", () => {
+        pagination.collectionSize = 100;
+        pagination.pageSize = 10;
+        pagination.ngOnChanges();
+
+        pagination.pageSize = 50;
+        pagination.page = 8;
+
+        expect(pagination.page).toBe(2);
+        expect(pagination.pageCount).toBe(2);
+        expect(pagination.pages).toEqual([1, 2]);
+    });
+
+    it("should keep the active page in sync when collection size is unknown", () => {
+        comp.collectionSize = undefined;
+        comp.currentPage = 3;
+        fixture.detectChanges();
+
+        paginationElement.nativeElement.querySelector(".angle.left.icon").closest("a").click();
+        fixture.detectChanges();
+
+        expect(pagination.page).toBe(2);
+        expect(pagination.pages).toEqual([2]);
+        expect(paginationElement.nativeElement.querySelector(".item.active").textContent.trim()).toBe("2");
+    });
 });

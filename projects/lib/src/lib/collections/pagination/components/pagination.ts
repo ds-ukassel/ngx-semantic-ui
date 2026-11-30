@@ -128,6 +128,7 @@ export class SuiPagination implements OnChanges {
         const page:number = this.normalizePage(value);
         if (page !== value) {
             this._page = page;
+            this.updatePages();
             this.emitPageChangeAfterCurrentCheck(page);
         } else {
             this.setPage(value);
@@ -165,6 +166,7 @@ export class SuiPagination implements OnChanges {
         const value:number = this.normalizePage(newPage);
         if (value !== this._page) {
             this._page = value;
+            this.updatePages();
             this.pageChange.emit(this._page);
         }
     }
@@ -198,7 +200,10 @@ export class SuiPagination implements OnChanges {
 
     private normalizePage(newPage:number):number {
         const page:number = Number.isInteger(newPage) ? Math.max(newPage, 1) : 1;
-        return (this._collectionSize != undefined) ? Math.min(page, this.pageCount) : page;
+        const pageCount = (this._collectionSize != undefined)
+            ? Math.max(1, Math.ceil(this._collectionSize / this.pageSize))
+            : undefined;
+        return (pageCount != undefined) ? Math.min(page, pageCount) : page;
     }
 
     private emitPageChangeAfterCurrentCheck(page:number):void {
