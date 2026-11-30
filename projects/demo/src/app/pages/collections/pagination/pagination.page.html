@@ -13,6 +13,13 @@
         </div>
         <example-pagination-standard result></example-pagination-standard>
     </demo-example>
+    <demo-example [code]="exampleAsyncTemplate">
+        <div info>
+            <h4 class="ui header">Asynchronous Collection Size</h4>
+            <p><code>totalResource</code> uses <code>rxResource</code> with <code>of(57).pipe(delay(1200))</code>. Its params include <code>selectedPage</code>, so moving to another page starts a new load. On the initial load, the value is <code>undefined</code>; when it resolves to 57 items, the paginator updates from an unknown total to 6 pages.</p>
+        </div>
+        <example-pagination-async result></example-pagination-async>
+    </demo-example>
     <demo-example [code]="exampleMaxSizeTemplate">
         <div info>
             <h4 class="ui header">With Max Size</h4>

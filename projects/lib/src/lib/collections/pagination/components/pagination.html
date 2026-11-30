@@ -1,0 +1,45 @@
+@if (hasBoundaryLinks()) {
+  <button type="button" class="item" aria-label="First page" (click)="setPage(1)" [disabled]="currentPage()===1" [class.disabled]="currentPage()===1">
+    <span><i class="angle double left icon"></i></span>
+  </button>
+}
+@if (showNavigationLinks()) {
+  <button type="button" class="item" aria-label="Previous page" (click)="setPage(currentPage()-1)" [disabled]="!hasPrevious()" [class.disabled]="!hasPrevious()">
+    <span><i class="angle left icon"></i></span>
+  </button>
+}
+@if (hasEllipses() && collectionSize() != undefined) {
+  @if (pages()[0] !== 1) {
+    <button type="button" class="item" aria-label="Page 1" (click)="setPage(1)">
+      <span>1</span>
+    </button>
+  }
+  @if (pages()[0] > 2) {
+    <span class="disabled item" aria-hidden="true">...</span>
+  }
+}
+@for (p of pages(); track $index) {
+  <button type="button" class="item" [class.active]="p===currentPage()" [attr.aria-current]="p===currentPage() ? 'page' : null" [attr.aria-label]="'Page ' + p" (click)="setPage(p)">
+    {{ p }}
+  </button>
+}
+@if (hasEllipses() && collectionSize() != undefined) {
+  @if (pages()[pages().length - 1] < pageCount() - 1) {
+    <span class="disabled item" aria-hidden="true">...</span>
+  }
+  @if (pages()[pages().length - 1] !== pageCount()) {
+    <button type="button" class="item" [attr.aria-label]="'Page ' + pageCount()" (click)="setPage(pageCount())">
+      <span>{{ pageCount() }}</span>
+    </button>
+  }
+}
+@if (showNavigationLinks()) {
+  <button type="button" class="item" aria-label="Next page" (click)="setPage(currentPage()+1)" [disabled]="!hasNext()" [class.disabled]="!hasNext()">
+    <span><i class="angle right icon"></i></span>
+  </button>
+}
+@if (hasBoundaryLinks()) {
+  <button type="button" class="item" aria-label="Last page" (click)="setPage(pageCount())" [disabled]="!hasNext()" [class.disabled]="!hasNext()">
+    <span><i class="angle double right icon"></i></span>
+  </button>
+}
