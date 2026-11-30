@@ -1,5 +1,7 @@
-import {ChangeDetectionStrategy, Component, forwardRef, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, Component, forwardRef, OnInit, signal} from '@angular/core';
+import {rxResource} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
+import {delay, of} from 'rxjs';
 import {SuiCheckboxModule, SuiPaginationModule} from 'lib';
 import {ApiComponent, ApiDefinition} from '../../../components/api/api.component';
 import {ExampleComponent} from '../../../components/example/example.component';
@@ -81,11 +83,34 @@ const exampleRotationTemplate = `
 </div>
 `;
 
+const exampleAsyncTemplate = `
+<sui-pagination
+  [collectionSize]="totalResource.value()?.collectionSize"
+  [pageSize]="10"
+  [page]="selectedPage()"
+  (pageChange)="selectedPage.set($event)"
+></sui-pagination>
+@if (totalResource.value() === undefined) {
+    <p>Loading collection size...</p>
+} @else {
+    <p>Loaded {{ totalResource.value()?.collectionSize }} items for page {{ totalResource.value()?.page }}. Current page: {{ selectedPage() }}</p>
+}
+`;
+
 @Component({
     selector: "demo-page-pagination",
     templateUrl: "./pagination.page.html",
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [PageTitleComponent, PageContentComponent, ExampleComponent, forwardRef(() => PaginationExampleStandard), forwardRef(() => PaginationExampleMaxSize), forwardRef(() => PaginationExampleRotation), ApiComponent]
+    imports: [
+        PageTitleComponent,
+        PageContentComponent,
+        ExampleComponent,
+        forwardRef(() => PaginationExampleStandard),
+        forwardRef(() => PaginationExampleMaxSize),
+        forwardRef(() => PaginationExampleRotation),
+        forwardRef(() => PaginationExampleAsync),
+        ApiComponent,
+    ]
 })
 export class PaginationPage {
     public api:ApiDefinition = [
@@ -95,7 +120,7 @@ export class PaginationPage {
                 {
                     name: "collectionSize",
                     type: "number",
-                    description: "Sets the number of items in the collection.",
+                    description: "Sets the number of items in the collection. Can be undefined while an asynchronous collection size is loading.",
                     required: true
                 },
                 {
@@ -155,6 +180,7 @@ export class PaginationPage {
     public exampleStandardTemplate:string = exampleStandardTemplate;
     public exampleMaxSizeTemplate:string = exampleMaxSizeTemplate;
     public exampleRotationTemplate:string = exampleRotationTemplate;
+    public exampleAsyncTemplate:string = exampleAsyncTemplate;
 }
 
 
@@ -215,5 +241,24 @@ export class PaginationExampleRotation implements OnInit {
     }
 }
 
+@Component({
+    selector: "example-pagination-async",
+    template: exampleAsyncTemplate,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [SuiPaginationModule]
+})
+export class PaginationExampleAsync {
+    public readonly selectedPage = signal(3);
+    public readonly totalResource = rxResource({
+        params: () => ({page: this.selectedPage()}),
+        stream: ({params}) => of({page: params.page, collectionSize: 57}).pipe(delay(1200))
+    });
+}
 
-export const PaginationPageComponents = [PaginationPage, PaginationExampleStandard, PaginationExampleMaxSize, PaginationExampleRotation];
+export const PaginationPageComponents = [
+    PaginationPage,
+    PaginationExampleStandard,
+    PaginationExampleMaxSize,
+    PaginationExampleRotation,
+    PaginationExampleAsync,
+];
