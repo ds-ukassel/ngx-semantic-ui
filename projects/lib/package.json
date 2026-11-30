@@ -1,17 +1,17 @@
 {
   "name": "@ds-ukassel/ngx-semantic-ui",
-  "version": "22.1.0",
+  "version": "22.2.0",
   "peerDependencies": {
     "@angular/common": "^22.0.0",
     "@angular/core": "^22.0.0"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
-    "bowser": "^2.14.1",
+    "bowser": "^2.15.1",
     "date-fns": "^4.4.0",
     "extend": "^3.0.2",
     "is-ua-webview": "^1.1.2",
-    "tslib": "^2.8.1"
+    "tslib": "^2.9.1"
   },
   "sideEffects": false
 }
