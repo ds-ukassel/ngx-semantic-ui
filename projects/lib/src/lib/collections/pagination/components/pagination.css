@@ -1,0 +1,15 @@
+:host .item {
+    transition: none;
+}
+
+:host button.item {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+:host button.item:disabled {
+    cursor: default;
+}
