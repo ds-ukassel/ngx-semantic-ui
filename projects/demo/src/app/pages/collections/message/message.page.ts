@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, forwardRef} from '@angular/core';
+import {Component, forwardRef, signal} from '@angular/core';
 import {SuiMessageModule} from 'lib';
 import {ApiComponent, ApiDefinition} from '../../../components/api/api.component';
 import {CodeblockComponent} from '../../../components/codeblock/codeblock.component';
@@ -7,12 +7,15 @@ import {PageContentComponent} from '../../../components/page-content/page-conten
 import {PageTitleComponent} from '../../../components/page-title/page-title.component';
 
 const exampleStandardTemplate = `
-<sui-message class="success">
+<sui-message class="success" (dismiss)="isDismissed.set(true)">
     <div class="header">
         This is a message!
     </div>
     <p>This message can be styled (as shown) and dismissed with the close icon in the top right.</p>
 </sui-message>
+@if (isDismissed()) {
+    <p class="ui positive message">The dismiss event was emitted.</p>
+}
 `;
 
 const exampleNoDismissTemplate = `
@@ -42,7 +45,6 @@ const exampleIconTemplate = `
 @Component({
     selector: "demo-page-message",
     templateUrl: "./message.page.html",
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [PageTitleComponent, PageContentComponent, ExampleComponent, forwardRef(() => MessageExampleStandard), forwardRef(() => MessageExampleNoDismiss), forwardRef(() => MessageExampleIcon), CodeblockComponent, ApiComponent]
 })
 export class MessagePage {
@@ -67,12 +69,18 @@ export class MessagePage {
                     type: "number",
                     description: "Sets the duration for the message transition.",
                     defaultValue: "300"
+                },
+                {
+                    name: "class",
+                    type: "string",
+                    description: "Sets additional CSS classes on the message.",
+                    defaultValue: ""
                 }
             ],
             events: [
                 {
                     name: "dismiss",
-                    type: "void",
+                    type: "SuiMessage",
                     description: "Fires when the message is dismissed by the user."
                 }
             ]
@@ -108,15 +116,15 @@ export class MyComponent {
 @Component({
     selector: "example-message-standard",
     template: exampleStandardTemplate,
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiMessageModule]
 })
-export class MessageExampleStandard {}
+export class MessageExampleStandard {
+    public readonly isDismissed = signal(false);
+}
 
 @Component({
     selector: "example-message-no-dismiss",
     template: exampleNoDismissTemplate,
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiMessageModule]
 })
 export class MessageExampleNoDismiss {}
@@ -124,7 +132,6 @@ export class MessageExampleNoDismiss {}
 @Component({
     selector: "example-message-icon",
     template: exampleIconTemplate,
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiMessageModule]
 })
 export class MessageExampleIcon {}
