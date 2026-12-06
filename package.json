@@ -7,7 +7,7 @@
     "lib:build": "ng build lib",
     "lib:build:w": "ng build lib --watch",
     "lib:build:prod": "ng build lib --configuration production",
-    "lib:test": "ng test lib --code-coverage --source-map false --progress false --watch false",
+    "lib:test": "ng test lib --progress false --watch false",
     "demo:lint": "ng lint demo",
     "demo:build": "ng build demo",
     "demo:build:prod": "ng build demo --configuration production",
