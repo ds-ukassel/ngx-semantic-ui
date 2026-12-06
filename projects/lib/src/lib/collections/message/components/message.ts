@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from "@angular/core";
+import { Component, input, output, signal } from "@angular/core";
 import { TransitionController, Transition, TransitionDirection } from "../../../modules/transition/internal";
 import { SuiTransition } from "../../../modules/transition/directives/transition";
 
@@ -9,10 +9,10 @@ export interface IMessage {
 @Component({
     selector: "sui-message",
     template: `
-@if (!isDismissed) {
-  <div class="ui message {{ class }}" [suiTransition]="transitionController">
-    @if (isDismissable) {
-      <i class="close icon" (click)="dismiss()"></i>
+@if (!isDismissed()) {
+  <div class="ui message {{ class() }}" [suiTransition]="transitionController">
+    @if (isDismissable()) {
+      <i class="close icon" role="button" tabindex="0" (click)="dismiss()" (keyup.enter)="dismiss()" (keyup.space)="dismiss()"></i>
     }
     <ng-content></ng-content>
   </div>
@@ -24,46 +24,33 @@ export interface IMessage {
     display: flex !important;
 }
 `],
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiTransition]
 })
 export class SuiMessage implements IMessage {
-    @Input()
-    public isDismissable:boolean;
+    public readonly isDismissable = input(true);
 
-    @Output("dismiss")
-    public onDismiss:EventEmitter<SuiMessage>;
+    // Keep the existing public event name for compatibility.
+    // eslint-disable-next-line @angular-eslint/no-output-rename
+    public readonly dismissed = output<SuiMessage>({alias: "dismiss"});
 
-    public isDismissed:boolean;
+    public readonly isDismissed = signal(false);
 
-    public transitionController:TransitionController;
+    public readonly transitionController:TransitionController;
 
-    @Input()
-    public transition:string;
+    public readonly transition = input("fade");
 
-    @Input()
-    public transitionDuration:number;
+    public readonly transitionDuration = input(300);
 
-    @Input()
-    public class:string;
+    public readonly class = input("");
 
     constructor() {
-        this.isDismissable = true;
-        this.onDismiss = new EventEmitter<SuiMessage>();
-
-        this.isDismissed = false;
-
         this.transitionController = new TransitionController();
-        this.transition = "fade";
-        this.transitionDuration = 300;
-
-        this.class = "";
     }
 
     public dismiss():void {
-        this.transitionController.animate(new Transition(this.transition, this.transitionDuration, TransitionDirection.Out, () => {
-            this.isDismissed = true;
-            this.onDismiss.emit(this);
+        this.transitionController.animate(new Transition(this.transition(), this.transitionDuration(), TransitionDirection.Out, () => {
+            this.isDismissed.set(true);
+            this.dismissed.emit(this);
         }));
     }
 }
