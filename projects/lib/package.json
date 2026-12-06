@@ -1,6 +1,10 @@
 {
   "name": "@ds-ukassel/ngx-semantic-ui",
   "version": "22.2.0",
+  "exports": {
+    ".": "./src/public-api.ts",
+    "./locales": "./locales/src/public_api.ts"
+  },
   "peerDependencies": {
     "@angular/common": "^22.0.0",
     "@angular/core": "^22.0.0"

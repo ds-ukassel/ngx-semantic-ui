@@ -10,9 +10,17 @@
       "prefix": "lib",
       "architect": {
         "build": {
-          "builder": "@angular/build:ng-packagr",
+          "builder": "@angular/build:library",
           "options": {
-            "project": "projects/lib/ng-package.json"
+            "tsConfig": "projects/lib/tsconfig.lib.json",
+            "outputPath": "dist/lib",
+            "allowedNonPeerDependencies": [
+              "@floating-ui/dom",
+              "bowser",
+              "date-fns",
+              "extend",
+              "is-ua-webview"
+            ]
           },
           "configurations": {
             "production": {
@@ -25,13 +33,10 @@
           "defaultConfiguration": "production"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "projects/lib/tsconfig.spec.json",
-            "polyfills": [
-              "zone.js",
-              "zone.js/testing"
-            ]
+            "polyfills": []
           }
         },
         "lint": {
