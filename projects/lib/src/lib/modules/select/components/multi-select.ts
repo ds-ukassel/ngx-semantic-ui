@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   Directive,
   EventEmitter,
@@ -7,6 +6,7 @@ import {
   inject,
   Input,
   Output,
+  signal,
 } from '@angular/core';
 import {
   CustomValueAccessor,
@@ -28,11 +28,19 @@ import {SuiSelectOption} from './select-option';
     width: 12em !important;
 }
 `],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [SuiMultiSelectLabel, SuiSelectSearch, SuiDropdownMenu],
 })
 export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValueAccessorHost<U[]> {
-    public selectedOptions:T[];
+    private readonly _selectedOptions = signal<T[]>([]);
+
+    public get selectedOptions():T[] {
+        return this._selectedOptions();
+    }
+
+    public set selectedOptions(options:T[]) {
+        this._selectedOptions.set(options);
+    }
+
     // Stores the values written by ngModel before it can be matched to an option from `options`.
     private _writtenOptions?:U[];
 
@@ -149,7 +157,7 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
             this.deselectOption(option);
             return;
         }
-        this.selectedOptions.push(option);
+        this.selectedOptions = [...this.selectedOptions, option];
         this.selectedOptionsChange.emit(this.selectedOptions.map(o => this.valueGetter(o)));
 
         this.resetQuery(false);

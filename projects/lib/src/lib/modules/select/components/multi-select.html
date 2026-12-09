@@ -36,6 +36,7 @@
 <!-- Select dropdown menu -->
 <div class="menu"
   suiDropdownMenu
+  [attr.aria-busy]="isSearching"
   [menuTransition]="transition"
   [menuTransitionDuration]="transitionDuration"
   [menuAutoSelectFirst]="true">

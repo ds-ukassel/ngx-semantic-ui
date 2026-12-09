@@ -36,6 +36,7 @@ export interface IResultContext<T> extends ITemplateRefContext<T> {
 </div>
 <div class="results"
   suiDropdownMenu
+  [attr.aria-busy]="isSearching"
   [menuTransition]="transition"
   [menuTransitionDuration]="transitionDuration"
   menuSelectedItemClass="active">

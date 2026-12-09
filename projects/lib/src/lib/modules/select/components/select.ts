@@ -1,11 +1,11 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   Directive,
   EventEmitter,
   inject,
   Input,
   Output,
+  signal,
   ViewChild,
   ViewContainerRef,
 } from '@angular/core';
@@ -18,11 +18,19 @@ import {SuiSelectOption} from './select-option';
 @Component({
   selector: "sui-select",
   templateUrl: './select.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [SuiSelectSearch, SuiDropdownMenu],
 })
 export class SuiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValueAccessorHost<U> {
-    public selectedOption?:T;
+    private readonly _selectedOption = signal<T | undefined>(undefined);
+
+    public get selectedOption():T | undefined {
+        return this._selectedOption();
+    }
+
+    public set selectedOption(option:T | undefined) {
+        this._selectedOption.set(option);
+    }
+
     // Stores the value written by ngModel before it can be matched to an option from `options`.
     private _writtenOption?:U;
 

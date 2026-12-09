@@ -1,5 +1,5 @@
 import {JsonPipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, forwardRef} from '@angular/core';
+import {Component, forwardRef} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {RouterLink} from '@angular/router';
 import {LookupFn, SuiCheckboxModule, SuiMessageModule, SuiSelectModule} from 'lib';
@@ -183,13 +183,13 @@ const exampleSearchLookupTemplate = `
 @Component({
     selector: "demo-page-select",
     templateUrl: "./select.page.html",
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [PageTitleComponent, PageContentComponent, ExampleComponent, forwardRef(() => SelectExampleStandard), SuiMessageModule, forwardRef(() => SelectExampleVariations), forwardRef(() => SelectExampleInMenuSearch), forwardRef(() => SelectExampleTemplate), CodeblockComponent, forwardRef(() => SelectExampleLookupSearch), RouterLink, ApiComponent]
 })
 export class SelectPage {
     public api:ApiDefinition = [
         {
             selector: "<sui-select>",
+            description: "<code>T</code> is the option type; <code>U</code> is the value type bound through <code>ngModel</code>.",
             properties: [
                 {
                     name: "placeholder",
@@ -212,7 +212,7 @@ export class SelectPage {
                 },
                 {
                     name: "optionsLookup",
-                    type: "(query:string, initial?:U) => Promise<T[]>",
+                    type: "(query:string | undefined, initial?:U) => Promise<T> | Promise<T[]>",
                     description: "A function to asynchronously transform the provided query string into the array of options. " +
                                  "Must return a <code>Promise</code>. " +
                                  "This must be defined as an arrow function in your class."
@@ -238,7 +238,7 @@ export class SelectPage {
                 {
                     name: "isSearchable",
                     type: "boolean",
-                    description: "Sets whether the multi select is searchable.",
+                    description: "Sets whether the select is searchable.",
                     defaultValue: "false"
                 },
                 {
@@ -254,7 +254,7 @@ export class SelectPage {
                 },
                 {
                     name: "ngModel",
-                    type: "T",
+                    type: "U",
                     description: "Bind the selected option to the value of the provided variable."
                 },
                 {
@@ -276,26 +276,32 @@ export class SelectPage {
                     defaultValue: "200"
                 },
                 {
-                    name: "localeOverrides",
-                    type: "RecursivePartial<ISearchLocaleValues>",
-                    description: "Overrides the values from the localization service."
+                    name: "tabindex",
+                    type: "number",
+                    description: "Sets the tabindex of the select."
                 }
             ],
             events: [
                 {
                     name: "selectedOptionChange",
-                    type: "T",
+                    type: "U",
                     description: "Fires whenever the selected option is changed. The selected option is passed as <code>$event</code>."
                 },
                 {
                     name: "ngModelChange",
-                    type: "T",
+                    type: "U",
                     description: "Fires whenever the selected option is changed. <code>[(ngModel)]</code> syntax is supported."
+                },
+                {
+                    name: "touched",
+                    type: "void",
+                    description: "Fires when the select loses focus."
                 }
             ]
         },
         {
             selector: "<sui-multi-select>",
+            description: "<code>T</code> is the option type; <code>U</code> is the value type bound through <code>ngModel</code>.",
             properties: [
                 {
                     name: "placeholder",
@@ -318,7 +324,7 @@ export class SelectPage {
                 },
                 {
                     name: "optionsLookup",
-                    type: "(query:string, initial?:U) => Promise<T[]>",
+                    type: "(query:string | undefined, initial?:U[]) => Promise<T> | Promise<T[]>",
                     description: "A function to asynchronously transform the provided query string into the array of options. " +
                                  "Must return a <code>Promise</code>. " +
                                  "This must be defined as an arrow function in your class."
@@ -371,7 +377,7 @@ export class SelectPage {
                 },
                 {
                     name: "ngModel",
-                    type: "T[]",
+                    type: "U[]",
                     description: "Bind the selected options to the value of the provided variable."
                 },
                 {
@@ -393,21 +399,26 @@ export class SelectPage {
                     defaultValue: "200"
                 },
                 {
-                    name: "localeOverrides",
-                    type: "Partial<ISearchLocaleValues>",
-                    description: "Overrides the values from the localization service."
+                    name: "tabindex",
+                    type: "number",
+                    description: "Sets the tabindex of the multi select."
                 }
             ],
             events: [
                 {
                     name: "selectedOptionsChange",
-                    type: "T[]",
+                    type: "U[]",
                     description: "Fires whenever the selected options are changed. The selected options are passed as <code>$event</code>."
                 },
                 {
                     name: "ngModelChange",
-                    type: "T[]",
+                    type: "U[]",
                     description: "Fires whenever the selected options are changed. <code>[(ngModel)]</code> syntax is supported."
+                },
+                {
+                    name: "touched",
+                    type: "void",
+                    description: "Fires when the multi select loses focus."
                 }
             ]
         },
@@ -419,6 +430,13 @@ export class SelectPage {
                     type: "T",
                     description: "Sets the value of the option.",
                     required: true
+                }
+            ],
+            events: [
+                {
+                    name: "onSelected",
+                    type: "T",
+                    description: "Fires when the option is selected by click or keyboard."
                 }
             ]
         },
@@ -468,7 +486,6 @@ const idOptions:IOption[] = namedOptions.map(({ name }, id) => ({ name, id }));
 @Component({
     selector: "example-select-standard",
     template: exampleStandardTemplate,
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiSelectModule, FormsModule, SuiCheckboxModule, JsonPipe]
 })
 export class SelectExampleStandard {
@@ -484,7 +501,6 @@ export class SelectExampleStandard {
 @Component({
     selector: "example-select-variations",
     template: exampleVariationsTemplate,
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiSelectModule, FormsModule]
 })
 export class SelectExampleVariations {
@@ -495,7 +511,6 @@ export class SelectExampleVariations {
 @Component({
     selector: "example-select-in-menu-search",
     template: exampleInMenuSearchTemplate,
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiSelectModule, FormsModule]
 })
 export class SelectExampleInMenuSearch {
@@ -506,7 +521,6 @@ export class SelectExampleInMenuSearch {
 @Component({
     selector: "example-select-template",
     template: exampleTemplateTemplate,
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiSelectModule, FormsModule, JsonPipe]
 })
 export class SelectExampleTemplate {
@@ -521,7 +535,6 @@ export class SelectExampleTemplate {
 @Component({
     selector: "example-select-search-lookup",
     template: exampleSearchLookupTemplate,
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [SuiSelectModule, FormsModule, JsonPipe]
 })
 export class SelectExampleLookupSearch {

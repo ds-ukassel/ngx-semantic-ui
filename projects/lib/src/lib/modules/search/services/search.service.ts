@@ -1,3 +1,4 @@
+import {signal} from "@angular/core";
 import { Util } from "../../../misc/util/internal";
 import { LookupFn, LookupFnResult, FilterFn } from "../helpers/lookup-fn";
 
@@ -69,14 +70,14 @@ export class SearchService<T, U> {
     // Stores the search timeout handle so we can cancel it.
     private _searchDelayTimeout!:number;
     // Provides 'loading' functionality.
-    private _isSearching!:boolean;
+    private readonly _isSearching = signal(false);
 
     public get query():string {
         return this._query;
     }
 
     public get isSearching():boolean {
-        return this._isSearching;
+        return this._isSearching();
     }
 
     constructor(allowEmptyQuery = false) {
@@ -138,21 +139,21 @@ export class SearchService<T, U> {
         }
 
         if (this._optionsLookup) {
-            this._isSearching = true;
+            this._isSearching.set(true);
 
             // Call the options lookup without a this context.
             const queryLookup = this._optionsLookup.call(undefined, this._query) as LookupFnResult<T[]>;
 
             queryLookup
                 .then(results => {
-                    this._isSearching = false;
+                    this._isSearching.set(false);
 
                     this.updateResults(results);
                     return callback();
                 })
                 .catch(error => {
                     // Unset 'loading' state, and throw the returned error without updating the results.
-                    this._isSearching = false;
+                    this._isSearching.set(false);
                     return callback(error);
                 });
 
@@ -203,7 +204,7 @@ export class SearchService<T, U> {
     private reset():void {
         this._results = [];
         this._resultsCache = {};
-        this._isSearching = false;
+        this._isSearching.set(false);
         if (this.resetQueryOnChange || !this.query) {
             this.updateQuery("");
         } else {
