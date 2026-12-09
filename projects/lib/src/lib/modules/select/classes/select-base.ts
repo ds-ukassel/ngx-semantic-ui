@@ -1,22 +1,23 @@
 import {
   AfterViewInit,
-  ContentChild,
-  ContentChildren,
+  booleanAttribute,
+  computed,
+  contentChild,
+  contentChildren,
   Directive,
+  effect,
   ElementRef,
-  EventEmitter,
-  HostBinding,
   HostListener,
   inject,
-  Input,
+  input,
   OnDestroy,
-  Output,
-  QueryList,
+  output,
+  signal,
   TemplateRef,
-  ViewChild,
+  untracked,
+  viewChild,
   ViewContainerRef,
 } from '@angular/core';
-import {Subscription} from 'rxjs';
 import {ISelectLocaleValues, RecursivePartial, SuiLocalizationService} from '../../../behaviors/localization/internal';
 import {HandledEvent, IFocusEvent, ITemplateRefContext, KeyCode, Util} from '../../../misc/util/internal';
 import {DropdownService, SuiDropdownMenu} from '../../dropdown/internal';
@@ -28,9 +29,17 @@ export interface IOptionContext<T> extends ITemplateRefContext<T> {
     query?:string;
 }
 
-// We use generic type T to specify the type of the options we are working with,
-// and U to specify the type of the property of the option used as the value.
-@Directive()
+@Directive({
+    host: {
+        "class": "ui dropdown",
+        "[class.active]": "isActive()",
+        "[class.visible]": "isVisible()",
+        "[class.search]": "hasSearchClass()",
+        "[class.loading]": "isSearching()",
+        "[attr.tabindex]": "tabIndexValue()",
+        "[class.disabled]": "isDisabled()"
+    }
+})
 export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     private _element = inject(ElementRef);
     protected _localizationService = inject(SuiLocalizationService);
@@ -38,320 +47,241 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     public dropdownService:DropdownService;
     public searchService:SearchService<T, U>;
 
-    @ViewChild(SuiDropdownMenu)
-    protected _menu!:SuiDropdownMenu;
+    protected _menu = viewChild(SuiDropdownMenu);
 
-    // Keep track of all of the rendered select options. (Rendered by the user using *ngFor).
-    @ContentChildren(SuiSelectOption, { descendants: true })
-    protected _renderedOptions!:QueryList<SuiSelectOption<T>>;
+    protected _renderedOptions = contentChildren(SuiSelectOption, { descendants: true });
 
-    // Keep track of all of the subscriptions to the selected events on the rendered options.
-    private _renderedSubscriptions:Subscription[];
+    private _renderedSubscriptions:{unsubscribe():void}[];
+    private _subscriptions:{unsubscribe():void}[];
 
-    // Sets the Semantic UI classes on the host element.
-    @HostBinding("class.ui")
-    @HostBinding("class.dropdown")
-    public readonly hasClasses:boolean;
+    private readonly _isOpen = signal(false);
 
-    @HostBinding("class.active")
-    public get isActive():boolean {
-        return this.dropdownService.isOpen;
-    }
+    public readonly isActive = this._isOpen.asReadonly();
 
-    @HostBinding("class.visible")
-    public get isVisible():boolean {
-        if (this._menu) {
-            return this._menu.isVisible;
-        }
-        return false;
-    }
+    public readonly isVisible = computed(() => this._menu()?.isVisible() ?? false);
 
-    @Input()
-    public isSearchable:boolean;
+    public readonly isSearchable = input(false);
 
-    public isSearchExternal!:boolean;
+    public readonly isSearchExternal = computed(() => !!this._manualSearch());
 
-    @HostBinding("class.search")
-    public get hasSearchClass():boolean {
-        return this.isSearchable && !this.isSearchExternal;
-    }
+    public readonly hasSearchClass = computed(() =>
+        this.isSearchable() || this.isSearchExternal());
 
-    @HostBinding("class.loading")
-    public get isSearching():boolean {
-        return this.searchService.isSearching;
-    }
+    public readonly isSearching = computed(() => this.searchService.isSearching());
 
-    @ViewChild(SuiSelectSearch, { static: true })
-    private _internalSearch?:SuiSelectSearch;
+    protected _internalSearch = viewChild(SuiSelectSearch);
 
-    @ContentChild(SuiSelectSearch)
-    private _manualSearch?:SuiSelectSearch;
+    protected _manualSearch = contentChild(SuiSelectSearch);
 
-    public get searchInput():SuiSelectSearch | undefined {
-        return this._manualSearch || this._internalSearch;
-    }
+    public readonly searchInput = computed(() => this._manualSearch() || this._internalSearch());
 
-    @Input("tabindex")
-    private _tabIndex?:number;
+    public readonly tabindex = input<number | undefined>();
 
-    @HostBinding("attr.tabindex")
-    public get tabindex():number {
-        if (this.isDisabled) {
-            // If disabled, remove from tabindex.
+    public readonly tabIndexValue = computed(() => {
+        if (this.isDisabled()) {
             return -1;
         }
-        if (this.dropdownService.isOpen && this.isSearchExternal) {
-            // If open & in menu search, remove from tabindex (as input always autofocusses).
+        if (this.isActive() && this.isSearchExternal()) {
             return -1;
         }
-        if (this._tabIndex != undefined) {
-            // If custom tabindex, default to that.
-            return this._tabIndex;
+        if (this.tabindex() != undefined) {
+            return this.tabindex()!;
         }
-        if (this.hasSearchClass) {
-            // If search input enabled, tab goes to input.
+        if (this.hasSearchClass()) {
             return -1;
         }
-        // Otherwise, return default of 0.
         return 0;
-    }
+    });
 
-    @HostBinding("class.disabled")
-    @Input()
-    public get isDisabled():boolean {
-        return this.dropdownService.isDisabled;
-    }
+    public readonly isDisabled = input(false, {transform: booleanAttribute});
 
-    public set isDisabled(value:boolean) {
-        this.dropdownService.isDisabled = !!value;
-    }
+    public readonly options = input<T[] | undefined>();
 
-    @Input()
-    public set options(options:T[]) {
-        if (options) {
-            this.searchService.options = options;
+    public readonly optionsFilter = input<FilterFn<T> | undefined>();
 
-            this.optionsUpdateHook();
-        }
-    }
+    public readonly optionsLookup = input<LookupFn<T, U> | undefined>();
 
-    @Input()
-    public set optionsFilter(filter:FilterFn<T> | undefined) {
-        if (filter) {
-            this.searchService.optionsFilter = filter;
-
-            this.optionsUpdateHook();
-        }
-    }
-
-    @Input()
-    public set optionsLookup(lookup:LookupFn<T, U> | undefined) {
-        if (lookup) {
-            this.searchService.optionsLookup = lookup;
-
-            this.optionsUpdateHook();
-        }
-    }
-
-    public get filteredOptions():T[] {
-        return this.searchService.results;
-    }
+    public readonly filteredOptions = computed(() => this.searchService.results());
 
     // Deprecated
-    public get availableOptions():T[] {
-        return this.filteredOptions;
+    public readonly availableOptions = this.filteredOptions;
+
+    public readonly query = computed(() =>
+        this.hasSearchClass() ? this.searchService.query() : undefined);
+
+    public readonly labelField = input<string | undefined>();
+
+    public labelGetter(obj:T):string {
+        const label = Util.Object.readValue<T, string>(obj, this.labelField());
+        return label != undefined ? label.toString() : "";
     }
 
-    public get query():string | undefined {
-        return this.isSearchable ? this.searchService.query : undefined;
+    public readonly valueField = input<string | undefined>();
+
+    public valueGetter(obj:T):U {
+        return Util.Object.readValue<T, U>(obj, this.valueField());
     }
 
-    public set query(query:string | undefined) {
-        if (query != undefined) {
-            this.queryUpdateHook();
-            this.updateQuery(query);
-            // Update the rendered text as query has changed.
-            this._renderedOptions.forEach(ro => this.initialiseRenderedOption(ro));
+    public readonly optionTemplate = input<TemplateRef<IOptionContext<T>> | undefined>();
 
-            if (this.searchInput) {
-                this.searchInput.query = query;
-            }
+    public readonly optionFormatter = input<((option:T, query?:string) => string) | undefined>();
+
+    public readonly configuredFormatter = computed(() => {
+        const formatter = this.optionFormatter();
+        if (formatter) {
+            return (option:T) => formatter(option, this.hasSearchClass() ? this.query() : undefined);
         }
-    }
-
-    @Input()
-    public get labelField():string | undefined {
-        return this.searchService.optionsField;
-    }
-
-    public set labelField(field:string | undefined) {
-        this.searchService.optionsField = field;
-    }
-
-    public get labelGetter():(obj:T) => string {
-        // Helper function to retrieve the label from an item.
-        return (obj:T) => {
-            const label = Util.Object.readValue<T, string>(obj, this.labelField);
-            if (label != undefined) {
-                return label.toString();
-            }
-            return "";
-        };
-    }
-
-    @Input()
-    public valueField!:string;
-
-    public get valueGetter():(obj:T) => U {
-        // Helper function to retrieve the value from an item.
-        return (obj:T) => Util.Object.readValue<T, U>(obj, this.valueField);
-    }
-
-    @Input()
-    public optionTemplate!:TemplateRef<IOptionContext<T>>;
-
-    private _optionFormatter?:(o:T, q?:string) => string;
-
-    public get configuredFormatter():(option:T) => string {
-        if (this._optionFormatter) {
-            return o => this._optionFormatter!(o, this.isSearchable ? this.query : undefined);
-        } else if (this.searchService.optionsLookup) {
-            return o => this.labelGetter(o);
-        } else {
-            return o => this.searchService.highlightMatches(this.labelGetter(o), this.query || "");
+        if (this.searchService.optionsLookup()) {
+            return (option:T) => this.labelGetter(option);
         }
-    }
+        return (option:T) => this.searchService.highlightMatches(this.labelGetter(option), this.query() || "");
+    });
 
-    @Input()
-    public set optionFormatter(formatter:((option:T, query?:string) => string) | undefined) {
-        this._optionFormatter = formatter;
-    }
+    public readonly localeOverrides = input<RecursivePartial<ISelectLocaleValues>>({});
 
-    private _localeValues!:ISelectLocaleValues;
-    public localeOverrides!:RecursivePartial<ISelectLocaleValues>;
+    private readonly _localeValues = signal<ISelectLocaleValues>(this._localizationService.get().select);
 
-    public get localeValues():ISelectLocaleValues {
-        return this._localizationService.override<"select">(this._localeValues, this.localeOverrides);
-    }
+    public readonly localeValues = computed(() =>
+        this._localizationService.override<"select">(this._localeValues(), this.localeOverrides()));
 
-    @Input()
-    public icon:string;
+    public readonly icon = input("dropdown");
 
-    @Input()
-    public transition:string;
+    public readonly transition = input("slide down");
 
-    @Input()
-    public transitionDuration:number;
+    public readonly transitionDuration = input(200);
 
-    @Output("touched")
-    public onTouched:EventEmitter<void>;
+    public readonly touched = output<void>();
 
     constructor() {
         this.dropdownService = new DropdownService();
-        // We do want an empty query to return all results.
         this.searchService = new SearchService<T, U>(true);
-
-        this.isSearchable = false;
-
-        this.onLocaleUpdate();
-        this._localizationService.onLanguageUpdate.subscribe(() => this.onLocaleUpdate());
         this._renderedSubscriptions = [];
+        this._subscriptions = [];
 
-        this.icon = "dropdown";
-        this.transition = "slide down";
-        this.transitionDuration = 200;
+        this._subscriptions.push(
+            this.dropdownService.isOpenChange.subscribe(isOpen => this._isOpen.set(isOpen)),
+            this._localizationService.onLanguageUpdate.subscribe(() => this.onLocaleUpdate())
+        );
 
-        this.onTouched = new EventEmitter<void>();
+        effect(() => {
+            const options = this.options();
+            const filter = this.optionsFilter();
+            const lookup = this.optionsLookup();
 
-        this.hasClasses = true;
+            untracked(() => {
+                let changed = false;
+
+                if (options) {
+                    this.searchService.setOptions(options);
+                    changed = true;
+                }
+                if (filter) {
+                    this.searchService.optionsFilter = filter;
+                    changed = true;
+                }
+                if (lookup !== this.searchService.optionsLookup()) {
+                    this.searchService.setOptionsLookup(lookup);
+                    changed = true;
+                }
+                if (changed) {
+                    this.optionsUpdateHook();
+                }
+            });
+        });
+
+        effect(() => {
+            const labelField = this.labelField();
+            untracked(() => {
+                if (labelField !== this.searchService.optionsField()) {
+                    this.searchService.setOptionsField(labelField);
+                }
+            });
+        });
+
+        effect(() => this.dropdownService.setDisabledState(this.isDisabled()));
+
+        effect(() => {
+            const options = this._renderedOptions();
+            untracked(() => this.onAvailableOptionsRendered(options));
+        });
     }
 
     public ngAfterViewInit():void {
-        this._menu.service = this.dropdownService;
-        // We manually specify the menu items to the menu because the @ContentChildren doesn't pick up our dynamically rendered items.
-        this._menu.items = this._renderedOptions;
-        this._menu.parentElement = this._element;
-
-        if (this._manualSearch) {
-            this.isSearchable = true;
-            this.isSearchExternal = true;
+        const menu = this._menu();
+        if (menu) {
+            menu.service = this.dropdownService;
+            menu.parentElement = this._element;
         }
 
-        if (this.searchInput) {
-            this.searchInput.onQueryUpdated.subscribe((q:string) => this.query = q);
-            this.searchInput.onQueryKeyDown.subscribe((e:KeyboardEvent) => this.onQueryInputKeydown(e));
+        const searchInput = this.searchInput();
+        if (searchInput) {
+            this._subscriptions.push(
+                searchInput.queryUpdated.subscribe(query => this.setQuery(query)),
+                searchInput.queryKeyDown.subscribe(event => this.onQueryInputKeydown(event))
+            );
         }
-
-        // We must call this immediately as changes doesn't fire when you subscribe.
-        this.onAvailableOptionsRendered();
-        this._renderedOptions.changes.subscribe(() => this.onAvailableOptionsRendered());
     }
 
     private onLocaleUpdate():void {
-        this._localeValues = this._localizationService.get().select;
+        this._localeValues.set(this._localizationService.get().select);
     }
 
-    // Hook is here since Typescript doesn't yet support overriding getters & setters while still calling the superclass.
     protected optionsUpdateHook():void {}
 
-    // Hook is here since Typescript doesn't yet support overriding getters & setters while still calling the superclass.
     protected queryUpdateHook():void {}
 
     protected updateQuery(query:string):void {
-        // Update the query then open the dropdown, as after keyboard input it should always be open.
         this.searchService.updateQuery(query, () =>
             this.dropdownService.setOpenState(true));
     }
 
     protected resetQuery(delayed = true):void {
-        // The search delay is set to the transition duration to ensure results
-        // aren't rendered as the select closes as that causes a sudden flash.
         if (delayed) {
-            this.searchService.searchDelay = this._menu?.menuTransitionDuration;
+            this.searchService.searchDelay = this._menu()?.menuTransitionDuration ?? 200;
             this.searchService.updateQueryDelayed("");
         } else {
             this.searchService.updateQuery("");
         }
 
-        if (this.searchInput) {
-            this.searchInput.query = "";
-        }
+        this.searchInput()?.updateQuery("");
     }
 
-    protected onAvailableOptionsRendered():void {
-        // Unsubscribe from all previous subscriptions to avoid memory leaks on large selects.
-        this._renderedSubscriptions.forEach(rs => rs.unsubscribe());
+    public setQuery(query:string):void {
+        this.queryUpdateHook();
+        this.updateQuery(query);
+        this._renderedOptions().forEach(option => this.initialiseRenderedOption(option));
+        this.searchInput()?.updateQuery(query);
+    }
+
+    protected onAvailableOptionsRendered(options:readonly SuiSelectOption<T>[]):void {
+        this._renderedSubscriptions.forEach(subscription => subscription.unsubscribe());
         this._renderedSubscriptions = [];
 
-        this._renderedOptions.forEach(ro => {
-            // Slightly delay initialisation to avoid change after checked errors. TODO - look into avoiding this!
-            setTimeout(() => this.initialiseRenderedOption(ro));
-
-            this._renderedSubscriptions.push(ro.onSelected.subscribe(() => this.selectOption(ro.value)));
+        options.forEach(option => {
+            this.initialiseRenderedOption(option);
+            this._renderedSubscriptions.push(
+                option.selected.subscribe(() => this.selectOption(option.value()))
+            );
         });
 
-        // If no options have been provided, autogenerate them from the rendered ones.
-        if (this.searchService.options.length === 0 && !this.searchService.optionsLookup) {
-            this.options = this._renderedOptions.map(ro => ro.value);
+        if (this.searchService.options().length === 0 && !this.searchService.optionsLookup()) {
+            this.searchService.setOptions(options.map(option => option.value()));
         }
     }
 
     protected initialiseRenderedOption(option:SuiSelectOption<T>):void {
-        option.usesTemplate = !!this.optionTemplate;
-        option.formatter = this.configuredFormatter;
+        option.usesTemplate.set(!!this.optionTemplate());
+        option.formatter.set(this.configuredFormatter());
 
-        if (option.usesTemplate) {
-            this.drawTemplate(option.templateSibling, option.value);
+        if (option.usesTemplate()) {
+            this.drawTemplate(option.templateSibling(), option.value());
         }
-
-        option.changeDetector.markForCheck();
     }
 
     public abstract selectOption(option:T):void;
 
     protected findOption(options:T[], value:U):T | undefined {
-        // Tries to find an option in options array
-        return options.find(o => value === this.valueGetter(o));
+        return options.find(option => value === this.valueGetter(option));
     }
 
     public onCaretClick(e:HandledEvent):void {
@@ -360,9 +290,18 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
             if (!this.dropdownService.isAnimating) {
                 this.dropdownService.setOpenState(!this.dropdownService.isOpen);
-
                 this.focus();
             }
+        }
+    }
+
+    public onCaretKeydown(e:Event):void {
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (!this.dropdownService.isAnimating) {
+            this.dropdownService.setOpenState(!this.dropdownService.isOpen);
+            this.focus();
         }
     }
 
@@ -370,11 +309,7 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     public onClick(e:HandledEvent):void {
         if (!e.eventHandled && !this.dropdownService.isAnimating) {
             e.eventHandled = true;
-
-            // If the dropdown is searchable, clicking should keep it open, otherwise we toggle the open state.
-            this.dropdownService.setOpenState(this.isSearchable ? true : !this.dropdownService.isOpen);
-
-            // Immediately focus the search input whenever clicking on the select.
+            this.dropdownService.setOpenState(this.hasSearchClass() || !this.dropdownService.isOpen);
             this.focus();
         }
     }
@@ -383,7 +318,6 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     public onFocusIn():void {
         if (!this.dropdownService.isOpen && !this.dropdownService.isAnimating) {
             this.dropdownService.setOpenState(true);
-
             this.focus();
         }
     }
@@ -392,15 +326,13 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     public onFocusOut(e:IFocusEvent):void {
         if (!this._element.nativeElement.contains(e.relatedTarget)) {
             this.dropdownService.setOpenState(false);
-            this.onTouched.emit();
+            this.touched.emit();
         }
     }
 
     @HostListener("keypress", ["$event"])
     public onKeyPress(e:KeyboardEvent):void {
         if (e.keyCode === KeyCode.Enter) {
-            // Enables support for focussing and opening with the keyboard alone.
-            // Using directly because Renderer2 doesn't have invokeElementMethod method anymore.
             this._element.nativeElement.click();
         }
     }
@@ -408,11 +340,7 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     @HostListener("keydown", ["$event"])
     public onKeyDown(e:KeyboardEvent):void {
         if (!this.dropdownService.isOpen && e.keyCode === KeyCode.Down) {
-
-            // Enables support for focussing and opening with the keyboard alone.
-            // Using directly because Renderer2 doesn't have invokeElementMethod method anymore.
             this._element.nativeElement.click();
-
             e.preventDefault();
         }
     }
@@ -420,26 +348,23 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     public onQueryInputKeydown(_event:KeyboardEvent):void {}
 
     protected focus():void {
-        if (this.isSearchable && this.searchInput) {
-            // Focusses the search input only when searchable.
-            // Using directly because Renderer2 doesn't have invokeElementMethod method anymore.
-            this.searchInput.focus();
+        if (this.hasSearchClass()) {
+            this.searchInput()?.focus();
         } else {
             this._element.nativeElement.focus();
         }
     }
 
-    // Helper that draws the provided template beside the provided ViewContainerRef.
     protected drawTemplate(siblingRef:ViewContainerRef, value:T):void {
         siblingRef.clear();
-        // Use of `$implicit` means use of <ng-template let-option> syntax is supported.
-        siblingRef.createEmbeddedView(this.optionTemplate, {
+        siblingRef.createEmbeddedView(this.optionTemplate()!, {
             $implicit: value,
-            query: this.query
+            query: this.query()
         });
     }
 
     public ngOnDestroy():void {
-        this._renderedSubscriptions.forEach(s => s.unsubscribe());
+        this._renderedSubscriptions.forEach(subscription => subscription.unsubscribe());
+        this._subscriptions.forEach(subscription => subscription.unsubscribe());
     }
 }

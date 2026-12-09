@@ -12,7 +12,7 @@ const exampleStandardTemplate = `
     <img src="https://goo.gl/VUcnwx" class="ui image" [suiTransition]="transitionController">
 </div>
 <sui-select class="selection" [(ngModel)]="transitionName" [options]="transitions" [isSearchable]="true" #animSelect>
-  @for (a of animSelect.availableOptions; track a) {
+  @for (a of animSelect.availableOptions(); track a) {
     <sui-select-option [value]="a" />
   }
 </sui-select>

@@ -1,12 +1,12 @@
 import {
   Component,
   Directive,
-  EventEmitter,
   inject,
-  Input,
-  Output,
+  input,
+  output,
   signal,
-  ViewChild,
+  computed,
+  viewChild,
   ViewContainerRef,
 } from '@angular/core';
 import {CustomValueAccessor, customValueAccessorFactory, ICustomValueAccessorHost} from '../../../misc/util/internal';
@@ -21,52 +21,30 @@ import {SuiSelectOption} from './select-option';
   imports: [SuiSelectSearch, SuiDropdownMenu],
 })
 export class SuiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValueAccessorHost<U> {
-    private readonly _selectedOption = signal<T | undefined>(undefined);
-
-    public get selectedOption():T | undefined {
-        return this._selectedOption();
-    }
-
-    public set selectedOption(option:T | undefined) {
-        this._selectedOption.set(option);
-    }
+    public readonly selectedOption = signal<T | undefined>(undefined);
 
     // Stores the value written by ngModel before it can be matched to an option from `options`.
     private _writtenOption?:U;
 
-    @ViewChild("optionTemplateSibling", { read: ViewContainerRef, static: true })
-    private _optionTemplateSibling!:ViewContainerRef;
+    protected _optionTemplateSibling = viewChild.required("optionTemplateSibling", { read: ViewContainerRef });
 
-    @Output()
-    public selectedOptionChange:EventEmitter<U>;
+    public readonly selectedOptionChange = output<U>();
 
-    private _placeholder!:string;
+    public readonly placeholder = input<string | undefined>();
 
-    @Input()
-    public get placeholder():string {
-        return this._placeholder || this.localeValues.single.placeholder;
-    }
-
-    public set placeholder(placeholder:string) {
-        this._placeholder = placeholder;
-    }
-
-    constructor() {
-        super();
-
-        this.selectedOptionChange = new EventEmitter<U>();
-    }
+    public readonly placeholderText = computed(() =>
+        this.placeholder() || this.localeValues().single.placeholder);
 
     protected override optionsUpdateHook():void {
-        if (!this._writtenOption && this.selectedOption) {
+        if (!this._writtenOption && this.selectedOption()) {
             // We need to check the option still exists.
-            this.writeValue(this.valueGetter(this.selectedOption));
+            this.writeValue(this.valueGetter(this.selectedOption()!));
         }
 
-        if (this._writtenOption && this.searchService.options.length > 0) {
+        if (this._writtenOption && this.searchService.options().length > 0) {
             // If there was an value written by ngModel before the options had been loaded, this runs to fix it.
-            this.selectedOption = this.findOption(this.searchService.options, this._writtenOption);
-            if (this.selectedOption) {
+            this.selectedOption.set(this.findOption(this.searchService.options(), this._writtenOption));
+            if (this.selectedOption()) {
                 this._writtenOption = undefined;
                 this.drawSelectedOption();
             }
@@ -75,12 +53,12 @@ export class SuiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValue
 
     protected override queryUpdateHook():void {
         // When the query is updated, we just abandon the current selection.
-        this.selectedOption = undefined;
+        this.selectedOption.set(undefined);
     }
 
     public selectOption(option:T):void {
         // Choose and emit the selected option.
-        this.selectedOption = option;
+        this.selectedOption.set(option);
         this.selectedOptionChange.emit(this.valueGetter(option));
 
         this.dropdownService.setOpenState(false);
@@ -95,19 +73,19 @@ export class SuiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValue
 
     public writeValue(value:U):void {
         if (value != undefined) {
-            if (this.searchService.options.length > 0) {
+            if (this.searchService.options().length > 0) {
                 // If the options have already been loaded, we can immediately match the ngModel value to an option.
-                this.selectedOption = this.findOption(this.searchService.options, value);
+                this.selectedOption.set(this.findOption(this.searchService.options(), value));
 
                 this.drawSelectedOption();
             }
-            if (this.selectedOption == undefined) {
-                if (this.valueField && this.searchService.hasItemLookup) {
+            if (this.selectedOption() == undefined) {
+                if (this.valueField() && this.searchService.hasItemLookup()) {
                     // If the search service has a selected lookup function, make use of that to load the initial value.
                     this.searchService
                         .initialLookup(value)
                         .then(i => {
-                            this.selectedOption = i;
+                            this.selectedOption.set(i);
                             this.drawSelectedOption();
                         });
                 } else {
@@ -116,7 +94,7 @@ export class SuiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValue
                 }
             }
         } else {
-            this.selectedOption = undefined;
+            this.selectedOption.set(undefined);
             this.drawSelectedOption();
         }
     }
@@ -125,17 +103,15 @@ export class SuiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValue
         super.initialiseRenderedOption(option);
 
         // Boldens the item so it appears selected in the dropdown.
-        option.isActive = option.value === this.selectedOption;
+        option.isActive.set(option.value() === this.selectedOption());
     }
 
     private drawSelectedOption():void {
         // Updates the active class on the newly selected option.
-        if (this._renderedOptions) {
-            this.onAvailableOptionsRendered();
-        }
+        this.onAvailableOptionsRendered(this._renderedOptions());
 
-        if (this.selectedOption != undefined && this.optionTemplate) {
-            this.drawTemplate(this._optionTemplateSibling, this.selectedOption);
+        if (this.selectedOption() != undefined && this.optionTemplate()) {
+            this.drawTemplate(this._optionTemplateSibling(), this.selectedOption()!);
         }
     }
 }

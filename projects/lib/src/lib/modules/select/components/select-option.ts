@@ -1,14 +1,11 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
-  EventEmitter,
-  HostBinding,
+  computed,
   HostListener,
-  inject,
-  Input,
-  Output,
-  ViewChild,
+  input,
+  output,
+  signal,
+  viewChild,
   ViewContainerRef,
 } from '@angular/core';
 import {HandledEvent} from '../../../misc/util/internal';
@@ -17,60 +14,32 @@ import {SuiDropdownMenuItem} from '../../dropdown/internal';
 @Component({
   selector: "sui-select-option",
   templateUrl: './select-option.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
+  host: {
+    "class": "item",
+    "[class.active]": "isActive()"
+  }
 })
 export class SuiSelectOption<T> extends SuiDropdownMenuItem {
-    changeDetector = inject(ChangeDetectorRef);
+    public readonly value = input.required<T>();
 
-    // Sets the Semantic UI classes on the host element.
-    @HostBinding("class.item")
-    public readonly hasClasses:boolean;
+    // Keep the documented output name while using an idiomatic signal output property.
+    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
+    public readonly selected = output<T>({alias: "onSelected"});
 
-    @Input()
-    public value!:T;
+    public readonly isActive = signal(false);
 
-    // Fires when the option is selected, whether by clicking or by keyboard.
-    @Output()
-    public onSelected:EventEmitter<T>;
+    public readonly formatter = signal<(obj:T) => string>(() => "");
 
-    @HostBinding("class.active")
-    public isActive:boolean;
+    public readonly usesTemplate = signal(false);
 
-    public renderedText?:string;
+    public readonly renderedText = computed(() =>
+        this.usesTemplate() ? "" : this.formatter()(this.value()));
 
-    public set formatter(formatter:(obj:T) => string) {
-        if (!this.usesTemplate) {
-            this.renderedText = formatter(this.value);
-        } else {
-            this.renderedText = "";
-        }
-    }
-
-    public usesTemplate:boolean;
-
-    // Placeholder to draw template beside.
-    @ViewChild("templateSibling", { read: ViewContainerRef, static: true })
-    public templateSibling!:ViewContainerRef;
-
-    constructor() {
-        // We inherit SuiDropdownMenuItem to automatically gain all keyboard navigation functionality.
-        // This is not done via adding the .item class because it isn't supported by Angular.
-        super();
-
-        this.hasClasses = true;
-        this.isActive = false;
-        this.onSelected = new EventEmitter<T>();
-
-        // By default we make the default text an empty label, for the brief moment when it isn't displaying the correct one.
-        this.renderedText = "";
-
-        this.usesTemplate = false;
-    }
+    public readonly templateSibling = viewChild.required("templateSibling", { read: ViewContainerRef });
 
     @HostListener("click", ["$event"])
     public onClick(e:HandledEvent):void {
         e.eventHandled = true;
-
-        setTimeout(() => this.onSelected.emit(this.value));
+        setTimeout(() => this.selected.emit(this.value()));
     }
 }

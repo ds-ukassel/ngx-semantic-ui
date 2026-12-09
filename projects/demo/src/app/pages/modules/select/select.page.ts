@@ -20,7 +20,7 @@ const exampleStandardTemplate = `
                     [isSearchable]="searchable"
                     [isDisabled]="disabled"
                     #select>
-            @for (option of select.filteredOptions; track option) {
+            @for (option of select.filteredOptions(); track option) {
                 <sui-select-option [value]="option" />
             }
         </sui-select>
@@ -35,7 +35,7 @@ const exampleStandardTemplate = `
                           [isDisabled]="disabled"
                           [hasLabels]="!hideLabels"
                           #multiSelect>
-            @for (option of multiSelect.filteredOptions; track option) {
+            @for (option of multiSelect.filteredOptions(); track option) {
                 <sui-select-option [value]="option" />
             }
         </sui-multi-select>
@@ -93,7 +93,7 @@ const exampleVariationsTemplate = `
                 <i class="tags icon"></i>
                 Filter by tag
             </div>
-            @for (option of filterSelect.filteredOptions; track option) {
+            @for (option of filterSelect.filteredOptions(); track option) {
                 <sui-select-option [value]="option" />
             }
         </sui-select>
@@ -118,7 +118,7 @@ const exampleInMenuSearchTemplate = `
         Options
     </div>
     <div class="scrolling menu">
-        @for (option of select.filteredOptions; track option) {
+        @for (option of select.filteredOptions(); track option) {
             <sui-select-option [value]="option" />
         }
     </div>
@@ -140,7 +140,7 @@ const exampleTemplateTemplate = `
                     [optionTemplate]="optionTemplate"
                     [isSearchable]="true"
                     #templated>
-            @for (option of templated.filteredOptions; track option) {
+            @for (option of templated.filteredOptions(); track option) {
                 <sui-select-option [value]="option" />
             }
         </sui-select>
@@ -152,7 +152,7 @@ const exampleTemplateTemplate = `
                     [options]="options"
                     [optionFormatter]="formatter"
                     #formatted>
-            @for (option of formatted.filteredOptions; track option) {
+            @for (option of formatted.filteredOptions(); track option) {
                 <sui-select-option [value]="option" />
             }
         </sui-select>
@@ -171,7 +171,7 @@ const exampleSearchLookupTemplate = `
             valueField="id"
             [isSearchable]="true"
             #searchSelect>
-    @for (option of searchSelect.filteredOptions; track option) {
+    @for (option of searchSelect.filteredOptions(); track option) {
         <sui-select-option [value]="option" />
     }
 </sui-select>

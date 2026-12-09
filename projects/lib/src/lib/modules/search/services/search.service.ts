@@ -1,4 +1,4 @@
-import {signal} from "@angular/core";
+import {computed, signal} from "@angular/core";
 import { Util } from "../../../misc/util/internal";
 import { LookupFn, LookupFnResult, FilterFn } from "../helpers/lookup-fn";
 
@@ -6,61 +6,43 @@ type ICachedArray<T> = Record<string, T[]>;
 
 export class SearchService<T, U> {
     // Stores the available options.
-    private _options:T[];
+    public readonly options = signal<T[]>([]);
     // Converts a query string into an array of options. Must be a function returning a promise.
-    private _optionsLookup?:LookupFn<T, U>;
+    public readonly optionsLookup = signal<LookupFn<T, U> | undefined>(undefined);
     // Field that options are searched & displayed on.
-    private _optionsField?:string;
+    public readonly optionsField = signal<string | undefined>(undefined);
     // Filters a list of options.
     public optionsFilter:FilterFn<T>;
 
-    public get options():T[] {
-        return this._options;
-    }
-
-    public set options(options:T[]) {
-        this._options = options || [];
+    public setOptions(options:T[]):void {
+        this.options.set(options || []);
         // We cannot use both local & remote options simultaneously.
-        this._optionsLookup = undefined;
+        this.optionsLookup.set(undefined);
         // Reset entire service with new options.
         this.reset();
     }
 
-    public get optionsLookup():LookupFn<T, U> | undefined {
-        return this._optionsLookup;
-    }
-
-    public set optionsLookup(lookupFn:LookupFn<T, U> | undefined) {
-        this._optionsLookup = lookupFn;
+    public setOptionsLookup(lookupFn:LookupFn<T, U> | undefined):void {
+        this.optionsLookup.set(lookupFn);
         // As before, cannot use local & remote options simultaneously.
-        this._options = [];
+        this.options.set([]);
         this.reset();
     }
 
-    public get hasItemLookup():boolean {
-        return !!this.optionsLookup && this.optionsLookup.length === 2;
-    }
+    public readonly hasItemLookup = computed(() => !!this.optionsLookup() && this.optionsLookup()!.length === 2);
 
-    public get optionsField():string | undefined {
-        return this._optionsField;
-    }
-
-    public set optionsField(field:string | undefined) {
-        this._optionsField = field;
+    public setOptionsField(field:string | undefined):void {
+        this.optionsField.set(field);
         // We need to reset otherwise we would now be showing invalid search results.
         this.reset();
     }
 
     // Stores the results of the query.
-    private _results!:T[];
+    public readonly results = signal<T[]>([]);
     // Cache of results, indexed by query.
     private _resultsCache!:ICachedArray<T>;
 
-    public get results():T[] {
-        return this._results;
-    }
-
-    private _query:string;
+    public readonly query = signal("");
     // Allows the query to be empty when the options change.
     public resetQueryOnChange:boolean;
     // Allows the empty query to produce results.
@@ -70,28 +52,19 @@ export class SearchService<T, U> {
     // Stores the search timeout handle so we can cancel it.
     private _searchDelayTimeout!:number;
     // Provides 'loading' functionality.
-    private readonly _isSearching = signal(false);
-
-    public get query():string {
-        return this._query;
-    }
-
-    public get isSearching():boolean {
-        return this._isSearching();
-    }
+    public readonly isSearching = signal(false);
 
     constructor(allowEmptyQuery = false) {
-        this._options = [];
         this.optionsFilter = (os, _q) => {
             // Convert the query string to a RegExp.
-            const regex = this.toRegex(this._query);
+            const regex = this.toRegex(this.query());
 
             if (regex instanceof RegExp) {
                 // Only update the results if the query was valid regex.
                 // This avoids the results suddenly becoming empty if an invalid regex string is inputted.
                 return os
                     // Filter on the options with a string match on the field we are testing.
-                    .filter(o => Util.Object.readValue<T, string>(o, this._optionsField)
+                    .filter(o => Util.Object.readValue<T, string>(o, this.optionsField())
                         .toString()
                         .match(regex));
             }
@@ -102,7 +75,7 @@ export class SearchService<T, U> {
 
         // Set default values and reset.
         this.allowEmptyQuery = allowEmptyQuery;
-        this._query = "";
+        this.query.set("");
         this.resetQueryOnChange = true;
         this.searchDelay = 0;
         this.reset();
@@ -110,7 +83,7 @@ export class SearchService<T, U> {
 
     // Updates the query after the specified search delay.
     public updateQueryDelayed(query:string, callback:(err?:Error) => void = () => {}):void {
-        this._query = query;
+        this.query.set(query);
 
         clearTimeout(this._searchDelayTimeout);
         this._searchDelayTimeout = window.setTimeout(
@@ -123,44 +96,45 @@ export class SearchService<T, U> {
 
     // Updates the current search query.
     public updateQuery(query:string, callback:(err?:Error) => void = () => {}):void {
-        this._query = query;
+        this.query.set(query);
 
-        if (this._query === "" && !this.allowEmptyQuery) {
+        if (this.query() === "" && !this.allowEmptyQuery) {
             // Don't update if the new query is empty (and we don't allow empty queries).
             // Don't reset so that when animating closed we don't get a judder.
             return callback();
         }
 
-        if (Object.prototype.hasOwnProperty.call(this._resultsCache, this._query)) {
+        if (Object.prototype.hasOwnProperty.call(this._resultsCache, this.query())) {
             // If the query is already cached, make use of it.
-            this._results = this._resultsCache[this._query];
+            this.results.set(this._resultsCache[this.query()]);
 
             return callback();
         }
 
-        if (this._optionsLookup) {
-            this._isSearching.set(true);
+        const optionsLookup = this.optionsLookup();
+        if (optionsLookup) {
+            this.isSearching.set(true);
 
             // Call the options lookup without a this context.
-            const queryLookup = this._optionsLookup.call(undefined, this._query) as LookupFnResult<T[]>;
+            const queryLookup = optionsLookup.call(undefined, this.query()) as LookupFnResult<T[]>;
 
             queryLookup
                 .then(results => {
-                    this._isSearching.set(false);
+                    this.isSearching.set(false);
 
                     this.updateResults(results);
                     return callback();
                 })
                 .catch(error => {
                     // Unset 'loading' state, and throw the returned error without updating the results.
-                    this._isSearching.set(false);
+                    this.isSearching.set(false);
                     return callback(error);
                 });
 
             return;
         }
 
-        const filtered = this.optionsFilter.call(undefined, this._options, this._query);
+        const filtered = this.optionsFilter.call(undefined, this.options(), this.query());
         if (filtered) {
             this.updateResults(filtered);
         }
@@ -169,17 +143,17 @@ export class SearchService<T, U> {
 
     // Updates & caches the new set of results.
     private updateResults(results:T[]):void {
-        this._resultsCache[this._query] = results;
-        this._results = results;
+        this._resultsCache[this.query()] = results;
+        this.results.set(results);
     }
 
        public initialLookup(initial:U):LookupFnResult<T>;
        public initialLookup(initial:U[]):LookupFnResult<T[]>;
        public initialLookup(initial:U | U[]):LookupFnResult<T> | LookupFnResult<T[]> {
         if (initial instanceof Array) {
-            return (this._optionsLookup as LookupFn<T, U[]>)(undefined, initial) as LookupFnResult<T[]>;
+            return (this.optionsLookup() as LookupFn<T, U[]>)(undefined, initial) as LookupFnResult<T[]>;
         }
-        return (this._optionsLookup as LookupFn<T, U>)(undefined, initial) as LookupFnResult<T>;
+        return (this.optionsLookup() as LookupFn<T, U>)(undefined, initial) as LookupFnResult<T>;
     }
 
     // Converts a query string to regex without throwing an error.
@@ -202,13 +176,13 @@ export class SearchService<T, U> {
 
     // Resets the search back to a pristine state.
     private reset():void {
-        this._results = [];
+        this.results.set([]);
         this._resultsCache = {};
-        this._isSearching.set(false);
-        if (this.resetQueryOnChange || !this.query) {
+        this.isSearching.set(false);
+        if (this.resetQueryOnChange || !this.query()) {
             this.updateQuery("");
         } else {
-            this.updateQuery(this.query);
+            this.updateQuery(this.query());
         }
     }
 }
