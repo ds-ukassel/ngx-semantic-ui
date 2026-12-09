@@ -14,27 +14,32 @@ export class SuiTransition {
     protected _renderer = inject(Renderer2);
     protected _element = inject(ElementRef);
 
-    // Each transition must have a controller associated that dispatches the transitions.
-    private readonly _controller = signal<TransitionController | undefined>(undefined);
-
     public readonly suiTransition = input<TransitionController | undefined>();
 
-    public readonly isVisible = computed(() => this._controller()?.isVisible() ?? false);
+    private readonly _registeredController = signal<TransitionController | undefined>(undefined);
 
-    public readonly isHidden = computed(() => this._controller()?.isHidden() ?? false);
+    public readonly isVisible = computed(() =>
+        (this.suiTransition() ?? this._registeredController())?.isVisible() ?? false);
+
+    public readonly isHidden = computed(() =>
+        (this.suiTransition() ?? this._registeredController())?.isHidden() ?? false);
 
     constructor() {
         effect(() => {
             const controller = this.suiTransition();
             if (controller) {
-                this.setTransitionController(controller);
+                this.registerController(controller);
             }
         });
     }
 
     // Initialises the controller with the injected renderer and elementRef.
     public setTransitionController(transitionController:TransitionController):void {
-        this._controller.set(transitionController);
+        this._registeredController.set(transitionController);
+        this.registerController(transitionController);
+    }
+
+    private registerController(transitionController:TransitionController):void {
         transitionController.registerRenderer(this._renderer);
         transitionController.registerElement(this._element.nativeElement);
     }
