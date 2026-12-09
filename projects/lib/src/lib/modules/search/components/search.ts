@@ -103,10 +103,13 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
 
     public readonly hasIcon = input(true);
 
+    // Resets the query when the option list changes.
     public readonly resetQueryOnChange = input(true);
 
+    // Allows results to be shown before a query is entered.
     public readonly allowEmptyQuery = input(false);
 
+    // Uses the localized placeholder when no placeholder is supplied.
     public readonly placeholder = input<string | undefined>();
 
     public readonly localeOverrides = input<RecursivePartial<ISearchLocaleValues>>({});
@@ -215,11 +218,13 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
 
     public updateQuery(query:string):void {
         this.selectedResult.set(undefined);
+        // Delay the lookup to avoid searching on every keystroke.
         this.searchService.updateQueryDelayed(query, () =>
             this.dropdownService.setOpenState(
                 this.searchService.query().length > 0 || this.allowEmptyQuery()));
     }
 
+    // Emits the selected result and optionally keeps it in the search field.
     public select(result:T):void {
         this.onResultSelected.emit(result);
         this.dropdownService.setOpenState(false);
@@ -242,6 +247,14 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
     private open():void {
         if (this.searchService.query().length > 0 || this.allowEmptyQuery()) {
             this.dropdownService.setOpenState(true);
+        }
+    }
+
+    // Clicking the input wrapper also reopens results after the field is already focused.
+    @HostListener("click", ["$event"])
+    public onClick(event:MouseEvent):void {
+        if ((event.target as Element).closest(".ui.input")) {
+            this.open();
         }
     }
 

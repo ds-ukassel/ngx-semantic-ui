@@ -33,6 +33,7 @@ import {SuiSelectOption} from './select-option';
 export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValueAccessorHost<U[]> {
     public readonly selectedOptions = signal<T[]>([]);
 
+    // Values written by ngModel before the matching options are available.
     private _writtenOptions?:U[];
 
     public readonly selectedOptionsChange = output<U[]>();
@@ -43,6 +44,7 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
         }
 
         const searchResults = this.searchService.results();
+        // Selected options are not shown again while labels are visible.
         return this.hasLabels()
             ? searchResults.filter(result => !this.selectedOptions().includes(result))
             : searchResults;
@@ -102,6 +104,7 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
         this.selectedOptionsChange.emit(this.selectedOptions().map(selected => this.valueGetter(selected)));
 
         this.resetQuery(false);
+        // Keep keyboard selection in the search field.
         this.focus();
 
         if (!this.hasLabels()) {
@@ -137,6 +140,7 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
         this.selectedOptions.update(options => options.filter(selected => selected !== option));
         this.selectedOptionsChange.emit(this.selectedOptions().map(selected => this.valueGetter(selected)));
 
+        // Return focus to the search field after removing a label.
         this.focus();
 
         if (!this.hasLabels()) {

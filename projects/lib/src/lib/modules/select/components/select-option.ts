@@ -11,6 +11,7 @@ import {
 import {HandledEvent} from '../../../misc/util/internal';
 import {SuiDropdownMenuItem} from '../../dropdown/internal';
 
+// Inherit menu item behavior for keyboard navigation.
 @Component({
   selector: "sui-select-option",
   templateUrl: './select-option.html',
@@ -27,6 +28,7 @@ export class SuiSelectOption<T> extends SuiDropdownMenuItem {
 
     public readonly isActive = signal(false);
 
+    // Render empty text until the parent provides the configured formatter.
     public readonly formatter = signal<(obj:T) => string>(() => "");
 
     public readonly usesTemplate = signal(false);
@@ -39,6 +41,7 @@ export class SuiSelectOption<T> extends SuiDropdownMenuItem {
     @HostListener("click", ["$event"])
     public onClick(e:HandledEvent):void {
         e.eventHandled = true;
+        // Let the menu finish its event handling before emitting selection.
         setTimeout(() => this.onSelected.emit(this.value()));
     }
 }

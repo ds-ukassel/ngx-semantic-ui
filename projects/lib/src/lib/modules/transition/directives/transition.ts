@@ -25,6 +25,7 @@ export class SuiTransition {
         (this.suiTransition() ?? this._registeredController())?.isHidden() ?? false);
 
     constructor() {
+        // Register externally supplied controllers after Angular assigns the input.
         effect(() => {
             const controller = this.suiTransition();
             if (controller) {

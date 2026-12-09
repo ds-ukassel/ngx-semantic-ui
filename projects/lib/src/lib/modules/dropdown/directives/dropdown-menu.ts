@@ -117,19 +117,31 @@ export class SuiDropdownMenu extends SuiTransition implements AfterContentInit, 
     @ContentChildren(SuiDropdownMenuItem)
     private _itemsQueryInternal!:QueryList<SuiDropdownMenuItem>;
 
-    private _itemsQueryOverride!:QueryList<SuiDropdownMenuItem>;
+    private _itemsQueryOverride?:QueryList<SuiDropdownMenuItem>;
+    private _itemsArrayOverride?:readonly SuiDropdownMenuItem[];
 
     public set items(items:QueryList<SuiDropdownMenuItem>) {
         this._itemsQueryOverride = items;
+        this._itemsArrayOverride = undefined;
+    }
+
+    public setItems(items:readonly SuiDropdownMenuItem[]):void {
+        const changed = this._itemsArrayOverride !== items;
+        this._itemsArrayOverride = items;
+        this._itemsQueryOverride = undefined;
+        if (changed && this.selectedItems) {
+            this.resetSelection();
+        }
     }
 
     private get _itemsQuery():QueryList<SuiDropdownMenuItem> {
-        return this._itemsQueryOverride || this._itemsQueryInternal;
+        return this._itemsQueryOverride ?? this._itemsQueryInternal;
     }
 
     // Get the list of items, ignoring those that are disabled.
     private get _items():SuiDropdownMenuItem[] {
-        return this._itemsQuery.filter(i => !i.isDisabled);
+        const items = this._itemsArrayOverride || this._itemsQuery.toArray();
+        return items.filter(item => !item.isDisabled);
     }
 
     // Stack that keeps track of the currently selected item.
@@ -253,7 +265,7 @@ export class SuiDropdownMenu extends SuiTransition implements AfterContentInit, 
             // Autoselect 1st item if required & possible.
             this._items[0].isSelected = true;
             this.scrollToItem(this._items[0]);
-            this.selectedItems.push(this._itemsQuery.first);
+            this.selectedItems.push(this._items[0]);
         }
     }
 

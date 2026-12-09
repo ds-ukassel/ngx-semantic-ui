@@ -29,6 +29,7 @@ export interface IOptionContext<T> extends ITemplateRefContext<T> {
     query?:string;
 }
 
+// T is the option type; U is the value type bound through ngModel.
 @Directive({
     host: {
         "class": "ui dropdown",
@@ -51,6 +52,7 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     protected _menu = viewChild(SuiDropdownMenu);
 
+    // Keep track of rendered options, including ones produced by structural directives.
     protected _renderedOptions = contentChildren(SuiSelectOption, { descendants: true });
 
     private _renderedSubscriptions:{unsubscribe():void}[];
@@ -81,15 +83,19 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     public readonly tabIndexValue = computed(() => {
         if (this.isDisabled()) {
+            // Disabled selects must not be reachable by keyboard.
             return -1;
         }
         if (this.isActive() && this.isSearchExternal()) {
+            // Focus is already managed by the search input outside the select.
             return -1;
         }
         if (this.tabindex() != undefined) {
+            // Respect a caller-supplied tabindex.
             return this.tabindex()!;
         }
         if (this.hasSearchClass()) {
+            // Searchable selects focus their input instead of the host.
             return -1;
         }
         return 0;
@@ -214,6 +220,8 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
         const menu = this._menu();
         if (menu) {
             menu.service = this.dropdownService;
+            // SuiDropdownMenu's content query misses options rendered dynamically by the consumer.
+            menu.setItems(this._renderedOptions());
             menu.parentElement = this._element;
         }
 
@@ -236,11 +244,13 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     protected updateQuery(query:string):void {
         this.searchService.updateQuery(query, () =>
+            // Typed queries keep the dropdown open after the results arrive.
             this.dropdownService.setOpenState(true));
     }
 
     protected resetQuery(delayed = true):void {
         if (delayed) {
+            // Wait for the close transition so results do not flash as the menu closes.
             this.searchService.searchDelay = this._menu()?.menuTransitionDuration ?? 200;
             this.searchService.updateQueryDelayed("");
         } else {
@@ -258,8 +268,11 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     }
 
     protected onAvailableOptionsRendered(options:readonly SuiSelectOption<T>[]):void {
+        // Clear old subscriptions to avoid retaining options removed from large lists.
         this._renderedSubscriptions.forEach(subscription => subscription.unsubscribe());
         this._renderedSubscriptions = [];
+
+        this._menu()?.setItems(options);
 
         options.forEach(option => {
             this.initialiseRenderedOption(option);
@@ -269,6 +282,7 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
         });
 
         if (this.searchService.options().length === 0 && !this.searchService.optionsLookup()) {
+            // If no options input was provided, use the rendered options as the local list.
             this.searchService.setOptions(options.map(option => option.value()));
         }
     }
@@ -361,6 +375,7 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     protected drawTemplate(siblingRef:ViewContainerRef, value:T):void {
         siblingRef.clear();
+        // $implicit keeps the standard <ng-template let-option> syntax available.
         siblingRef.createEmbeddedView(this.optionTemplate()!, {
             $implicit: value,
             query: this.query()

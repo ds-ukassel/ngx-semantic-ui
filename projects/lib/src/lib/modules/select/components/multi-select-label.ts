@@ -52,6 +52,7 @@ export class SuiMultiSelectLabel<T> extends SuiTransition {
     constructor() {
         super();
 
+        // Animate labels in and out independently of the select dropdown.
         this._transitionController = new TransitionController(false, "inline-block");
         this.setTransitionController(this._transitionController);
         this._transitionController.animate(new Transition("scale", 100, TransitionDirection.In));

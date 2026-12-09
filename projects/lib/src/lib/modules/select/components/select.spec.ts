@@ -1,13 +1,31 @@
-import {provideZonelessChangeDetection} from '@angular/core';
+import {Component, provideZonelessChangeDetection} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {By} from '@angular/platform-browser';
+import {KeyCode} from '../../../misc/util/internal';
 import {beforeEach, describe, expect, it} from 'vitest';
 import {SuiSelectModule} from '../select.module';
+import {SuiDropdownMenu} from '../../dropdown/directives/dropdown-menu';
 import {SuiMultiSelect} from './multi-select';
 import {SuiSelect} from './select';
+import {SuiSelectOption} from './select-option';
 
 interface IOption {
     id:number;
     name:string;
+}
+
+@Component({
+    imports: [SuiSelectModule],
+    template: `
+        <sui-select [isSearchable]="true">
+            <sui-select-option [value]="first">{{ first.name }}</sui-select-option>
+            <sui-select-option [value]="second">{{ second.name }}</sui-select-option>
+        </sui-select>
+    `
+})
+class SelectWithProjectedOptions {
+    public first:IOption = { id: 1, name: "One" };
+    public second:IOption = { id: 2, name: "Two" };
 }
 
 describe("Select", () => {
@@ -57,6 +75,19 @@ describe("Select", () => {
         expect(select.isSearching()).toBe(false);
         expect(fixture.nativeElement.querySelector(".menu").getAttribute("aria-busy")).toBe("false");
         expect(fixture.nativeElement.classList.contains("loading")).toBe(false);
+    });
+
+    it("should keep projected options available to dropdown keyboard navigation", async () => {
+        const fixture = TestBed.createComponent(SelectWithProjectedOptions);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const menu = fixture.debugElement.query(By.directive(SuiDropdownMenu))
+            .injector.get(SuiDropdownMenu);
+        const options = fixture.debugElement.queryAll(By.directive(SuiSelectOption))
+            .map(debugElement => debugElement.componentInstance);
+
+        expect(menu.updateSelection(options[0], KeyCode.Down)).toBe(options[1]);
     });
 });
 
