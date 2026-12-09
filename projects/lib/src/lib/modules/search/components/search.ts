@@ -1,16 +1,18 @@
 import {
   AfterViewInit,
-  ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
-  EventEmitter,
-  HostBinding,
+  effect,
   HostListener,
   inject,
-  Input,
-  Output,
+  input,
+  OnDestroy,
+  output,
+  signal,
   TemplateRef,
-  ViewChild,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ISearchLocaleValues, RecursivePartial, SuiLocalizationService} from '../../../behaviors/localization/internal';
@@ -27,33 +29,41 @@ export interface IResultContext<T> extends ITemplateRefContext<T> {
 
 @Component({
     selector: "sui-search",
+    host: {
+        "class": "ui search",
+        "[attr.tabindex]": "0",
+        "[class.active]": "isActive()",
+        "[class.loading]": "isSearching()"
+    },
     template: `
-<div class="ui input" [class.icon]="hasIcon" (click)="onClick($event)">
-  <input class="prompt" type="text" [attr.placeholder]="placeholder" autocomplete="off" [(ngModel)]="query">
-  @if (hasIcon) {
+<div class="ui input" [class.icon]="hasIcon()">
+  <input class="prompt" type="text" [attr.placeholder]="placeholderText()" autocomplete="off"
+    [ngModel]="query()" (ngModelChange)="updateQuery($event)">
+  @if (hasIcon()) {
     <i class="search icon"></i>
   }
 </div>
 <div class="results"
   suiDropdownMenu
-  [menuTransition]="transition"
-  [menuTransitionDuration]="transitionDuration"
+  [attr.aria-busy]="isSearching()"
+  [menuTransition]="transition()"
+  [menuTransitionDuration]="transitionDuration()"
   menuSelectedItemClass="active">
 
-  @for (r of results; track r) {
+  @for (result of results(); track result) {
     <sui-search-result
       class="item"
-      [value]="r"
-      [query]="query"
-      [formatter]="resultFormatter"
-      [template]="resultTemplate"
-    (click)="select(r)"></sui-search-result>
+      [value]="result"
+      [query]="query()"
+      [formatter]="formattedResult()"
+      [template]="resultTemplate()"
+    (click)="select(result)"></sui-search-result>
   }
 
-  @if (!results.length) {
+  @if (!results().length) {
     <div class="message empty">
-      <div class="header">{{ localeValues.noResults.header }}</div>
-      <div class="description">{{ localeValues.noResults.message }}</div>
+      <div class="header">{{ localeValues().noResults.header }}</div>
+      <div class="description">{{ localeValues().noResults.message }}</div>
     </div>
   }
 </div>
@@ -70,208 +80,161 @@ export interface IResultContext<T> extends ITemplateRefContext<T> {
     margin-bottom: .5em;
 }
 `],
-    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [FormsModule, SuiDropdownMenu_1, SuiSearchResult, SuiDropdownMenuItem]
 })
-export class SuiSearch<T> implements AfterViewInit {
-    private _element = inject(ElementRef);
-    private _localizationService = inject(SuiLocalizationService);
+export class SuiSearch<T> implements AfterViewInit, OnDestroy {
+    private readonly _element = inject(ElementRef);
+    private readonly _localizationService = inject(SuiLocalizationService);
 
-    public dropdownService:DropdownService;
-    public searchService:SearchService<T, T>;
+    public dropdownService = new DropdownService();
+    public searchService = new SearchService<T, T>();
 
-    @ViewChild(SuiDropdownMenu, { static: true })
-    private _menu!:SuiDropdownMenu;
+    public readonly query = this.searchService.query.asReadonly();
 
-    // Sets the Semantic UI classes on the host element.
-    // Doing it on the host enables use in menus etc.
-    @HostBinding("class.ui")
-    @HostBinding("class.search")
-    public readonly hasClasses:boolean;
+    public readonly hasClasses = true;
 
-    @HostBinding("attr.tabindex")
-    public readonly tabindex:number;
+    public readonly tabindex = 0;
 
-    @HostBinding("class.active")
-    public get isActive():boolean {
-        return this.dropdownService.isOpen;
-    }
+    protected readonly _menu = viewChild.required(SuiDropdownMenu);
 
-    // Sets whether the search element has a visible search icon.
-    @Input()
-    public hasIcon:boolean;
+    private readonly _isOpen = signal(false);
 
-    // Sets whether the query is reset if options change.
-    @Input()
-    public set resetQueryOnChange(resetQueryOnChange:boolean) {
-        this.searchService.resetQueryOnChange = resetQueryOnChange;
-    }
+    public readonly isActive = this._isOpen.asReadonly();
 
-    // Sets whether the search element display result with empty query.
-    @Input()
-    public set allowEmptyQuery(allowEmptyQuery:boolean) {
-        this._allowEmptyQuery = allowEmptyQuery;
-        this.searchService.allowEmptyQuery = allowEmptyQuery;
-    }
-    public get allowEmptyQuery():boolean {
-        return this._allowEmptyQuery;
-    }
+    public readonly hasIcon = input(true);
 
-    private _allowEmptyQuery!:boolean;
-    private _placeholder!:string;
+    // Resets the query when the option list changes.
+    public readonly resetQueryOnChange = input(true);
 
-    // Gets & sets the placeholder text displayed inside the text input.
-    @Input()
-    public get placeholder():string {
-        return this._placeholder || this.localeValues.placeholder;
-    }
+    // Allows results to be shown before a query is entered.
+    public readonly allowEmptyQuery = input(false);
 
-    public set placeholder(placeholder:string) {
-        this._placeholder = placeholder;
-    }
+    // Uses the localized placeholder when no placeholder is supplied.
+    public readonly placeholder = input<string | undefined>();
 
-    private _localeValues!:ISearchLocaleValues;
+    public readonly localeOverrides = input<RecursivePartial<ISearchLocaleValues>>({});
 
-    public localeOverrides!:RecursivePartial<ISearchLocaleValues>;
+    private readonly _localeValues = signal<ISearchLocaleValues>(this._localizationService.get().search);
 
-    public get localeValues():ISearchLocaleValues {
-        return this._localizationService.override<"search">(this._localeValues, this.localeOverrides);
-    }
+    public readonly localeValues = computed(() =>
+        this._localizationService.override<"search">(this._localeValues(), this.localeOverrides()));
 
-    public get query():string {
-        return this.searchService.query;
-    }
+    public readonly placeholderText = computed(() =>
+        this.placeholder() || this.localeValues().placeholder);
 
-    public set query(query:string) {
-        this.selectedResult = undefined;
-        // Initialise a delayed search.
-        this.searchService.updateQueryDelayed(query, () =>
-            // Set the results open state depending on whether a query has been entered.
-            this.dropdownService.setOpenState(this.searchService.query.length > 0 || this.allowEmptyQuery));
-    }
+    public readonly options = input<T[] | undefined>();
 
-    @Input()
-    public set options(options:T[] | undefined) {
-        if (options) {
-            this.searchService.options = options;
+    public readonly optionsFilter = input<FilterFn<T> | undefined>();
+
+    public readonly optionsLookup = input<LookupFn<T> | undefined>();
+
+    public readonly optionsField = input<string | undefined>();
+
+    public readonly resultFormatter = input<((result:T, query:string) => string) | undefined>();
+
+    public readonly formattedResult = computed(() => {
+        const formatter = this.resultFormatter();
+        if (formatter) {
+            return formatter;
         }
-    }
+        return this.searchService.optionsLookup()
+            ? (result:T) => this.readValue(result)
+            : (result:T, query:string) => this.searchService.highlightMatches(this.readValue(result), query);
+    });
 
-    @Input()
-    public set optionsFilter(filter:FilterFn<T> | undefined) {
-        if (filter) {
-            this.searchService.optionsFilter = filter;
-        }
-    }
+    public readonly resultTemplate = input<TemplateRef<IResultContext<T>> | undefined>();
 
-    @Input()
-    public set optionsLookup(lookupFn:LookupFn<T> | undefined) {
-        this.searchService.optionsLookup = lookupFn;
-    }
+    public readonly retainSelectedResult = input(true);
 
-    @Input()
-    public set optionsField(field:string | undefined) {
-        this.searchService.optionsField = field;
-    }
+    public readonly searchDelay = input(200);
 
-    private _resultFormatter?:(r:T, q:string) => string;
+    public readonly isSearching = computed(() => this.searchService.isSearching());
 
-    public get resultFormatter():(result:T, query:string) => string {
-        if (this._resultFormatter) {
-            return this._resultFormatter;
-        } else if (this.searchService.optionsLookup) {
-            return r => this.readValue(r);
-        } else {
-            return (r, q) => this.searchService.highlightMatches(this.readValue(r), q);
-        }
-    }
+    public readonly maxResults = input(7);
 
-    @Input()
-    public set resultFormatter(formatter:(result:T, query:string) => string) {
-        this._resultFormatter = formatter;
-    }
+    public readonly results = computed(() =>
+        this.searchService.results().slice(0, this.maxResults()));
 
-    @Input()
-    public resultTemplate!:TemplateRef<IResultContext<T>>;
+    public readonly selectedResult = signal<T | undefined>(undefined);
 
-    @Input()
-    public retainSelectedResult:boolean;
+    // Keep the public property name while exposing the existing `resultSelected` event.
+    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
+    public readonly onResultSelected = output<T>({alias: "resultSelected"});
 
-    @Input()
-    public set searchDelay(delay:number) {
-        this.searchService.searchDelay = delay;
-    }
+    public readonly transition = input("scale");
 
-    @HostBinding("class.loading")
-    public get isSearching():boolean {
-        return this.searchService.isSearching;
-    }
+    public readonly transitionDuration = input(200);
 
-    @Input()
-    public maxResults:number;
-
-    public get results():T[] {
-        return this.searchService.results.slice(0, this.maxResults);
-    }
-
-    // Stores the currently selected result.
-    public selectedResult?:T;
-
-    // Emits whenever a new result is selected.
-    @Output("resultSelected")
-    public onResultSelected:EventEmitter<T>;
-
-    @Input()
-    public transition:string;
-
-    @Input()
-    public transitionDuration:number;
+    private readonly _subscriptions:{unsubscribe():void}[];
 
     constructor() {
-        this.dropdownService = new DropdownService();
-        this.searchService = new SearchService<T, T>();
+        this._subscriptions = [
+            this.dropdownService.isOpenChange.subscribe(isOpen => this._isOpen.set(isOpen)),
+            this._localizationService.onLanguageUpdate.subscribe(() =>
+                this._localeValues.set(this._localizationService.get().search))
+        ];
 
-        this.onLocaleUpdate();
-        this._localizationService.onLanguageUpdate.subscribe(() => this.onLocaleUpdate());
+        effect(() => this.searchService.resetQueryOnChange = this.resetQueryOnChange());
+        effect(() => this.searchService.allowEmptyQuery = this.allowEmptyQuery());
+        effect(() => this.searchService.searchDelay = this.searchDelay());
 
-        this.hasClasses = true;
-        this.tabindex = 0;
-        this.hasIcon = true;
-        this.allowEmptyQuery = false;
-        this.resetQueryOnChange = true;
-        this.retainSelectedResult = true;
-        this.searchDelay = 200;
-        this.maxResults = 7;
-
-        this.onResultSelected = new EventEmitter<T>();
-
-        this.transition = "scale";
-        this.transitionDuration = 200;
+        effect(() => {
+            const options = this.options();
+            untracked(() => {
+                if (options) {
+                    this.searchService.setOptions(options);
+                }
+            });
+        });
+        effect(() => {
+            const filter = this.optionsFilter();
+            untracked(() => {
+                if (filter) {
+                    this.searchService.optionsFilter = filter;
+                }
+            });
+        });
+        effect(() => {
+            const lookup = this.optionsLookup();
+            untracked(() => {
+                if (lookup !== this.searchService.optionsLookup()) {
+                    this.searchService.setOptionsLookup(lookup);
+                }
+            });
+        });
+        effect(() => {
+            const field = this.optionsField();
+            untracked(() => this.searchService.setOptionsField(field));
+        });
     }
 
     public ngAfterViewInit():void {
-        this._menu.service = this.dropdownService;
+        this._menu().service = this.dropdownService;
     }
 
-    private onLocaleUpdate():void {
-        this._localeValues = this._localizationService.get().search;
+    public ngOnDestroy():void {
+        this._subscriptions.forEach(subscription => subscription.unsubscribe());
     }
 
-    // Selects a result.
+    public updateQuery(query:string):void {
+        this.selectedResult.set(undefined);
+        // Delay the lookup to avoid searching on every keystroke.
+        this.searchService.updateQueryDelayed(query, () =>
+            this.dropdownService.setOpenState(
+                this.searchService.query().length > 0 || this.allowEmptyQuery()));
+    }
+
+    // Emits the selected result and optionally keeps it in the search field.
     public select(result:T):void {
         this.onResultSelected.emit(result);
         this.dropdownService.setOpenState(false);
 
-        if (this.retainSelectedResult) {
-            this.selectedResult = result;
+        if (this.retainSelectedResult()) {
+            this.selectedResult.set(result);
             this.searchService.updateQuery(this.readValue(result));
         } else {
             this.searchService.updateQuery("");
         }
-    }
-
-    public onClick(_e:MouseEvent):void {
-        this.open();
     }
 
     @HostListener("focusin")
@@ -282,21 +245,27 @@ export class SuiSearch<T> implements AfterViewInit {
     }
 
     private open():void {
-        if (this.searchService.query.length > 0 || this.allowEmptyQuery) {
-            // Only open on click when there is a query entered.
+        if (this.searchService.query().length > 0 || this.allowEmptyQuery()) {
             this.dropdownService.setOpenState(true);
         }
     }
 
+    // Clicking the input wrapper also reopens results after the field is already focused.
+    @HostListener("click", ["$event"])
+    public onClick(event:MouseEvent):void {
+        if ((event.target as Element).closest(".ui.input")) {
+            this.open();
+        }
+    }
+
     @HostListener("focusout", ["$event"])
-    public onFocusOut(e:IFocusEvent):void {
-        if (!this._element.nativeElement.contains(e.relatedTarget)) {
+    public onFocusOut(event:IFocusEvent):void {
+        if (!this._element.nativeElement.contains(event.relatedTarget)) {
             this.dropdownService.setOpenState(false);
         }
     }
 
-    // Reads the specified field from an item.
     public readValue(object:T):string {
-        return Util.Object.readValue<T, string>(object, this.searchService.optionsField);
+        return Util.Object.readValue<T, string>(object, this.searchService.optionsField());
     }
 }

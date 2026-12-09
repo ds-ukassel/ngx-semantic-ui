@@ -24,7 +24,7 @@ const exampleStandardTemplate = `
     <div class="field">
         <label>Datepicker Mode</label>
         <sui-select class="selection" [(ngModel)]="mode" [options]="datepickerModes" #modes>
-          @for (m of modes.availableOptions; track m) {
+          @for (m of modes.availableOptions(); track m) {
             <sui-select-option [value]="m" />
           }
         </sui-select>

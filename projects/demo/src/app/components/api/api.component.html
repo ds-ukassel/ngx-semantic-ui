@@ -1,6 +1,9 @@
 @for (object of api; track object) {
   <div class="api-object">
     <h3 class="ui header">{{ object.selector }}</h3>
+    @if (object.description) {
+      <p [innerHTML]="object.description"></p>
+    }
     <div class="ui segments">
       @if (object.properties) {
         <div class="ui segment">

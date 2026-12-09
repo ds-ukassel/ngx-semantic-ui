@@ -1,5 +1,8 @@
 <span #templateSibling></span>
-@if (!template) {
-  <span [innerHTML]="formatter(value)"></span>
+@if (!template()) {
+  <span [innerHTML]="formatter()(value())"></span>
 }
-<i class="delete icon" (click)="deselectOption($event)"></i>
+<i class="delete icon" role="button" aria-label="Remove selected option" tabindex="0"
+  (click)="deselectOption($event)"
+  (keydown.enter)="onDeselectKeydown($event)"
+  (keydown.space)="onDeselectKeydown($event)"></i>

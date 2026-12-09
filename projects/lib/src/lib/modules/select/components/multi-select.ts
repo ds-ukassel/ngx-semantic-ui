@@ -1,12 +1,11 @@
 import {
-  ChangeDetectionStrategy,
   Component,
+  computed,
   Directive,
-  EventEmitter,
-  HostBinding,
   inject,
-  Input,
-  Output,
+  input,
+  output,
+  signal,
 } from '@angular/core';
 import {
   CustomValueAccessor,
@@ -23,115 +22,69 @@ import {SuiSelectOption} from './select-option';
 @Component({
   selector: "sui-multi-select",
   templateUrl: './multi-select.html',
+  host: {"[class.multiple]": "true"},
   styles: [`
 :host input.search {
     width: 12em !important;
 }
 `],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [SuiMultiSelectLabel, SuiSelectSearch, SuiDropdownMenu],
 })
 export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustomValueAccessorHost<U[]> {
-    public selectedOptions:T[];
-    // Stores the values written by ngModel before it can be matched to an option from `options`.
+    public readonly selectedOptions = signal<T[]>([]);
+
+    // Values written by ngModel before the matching options are available.
     private _writtenOptions?:U[];
 
-    @Output()
-    public selectedOptionsChange:EventEmitter<U[]>;
+    public readonly selectedOptionsChange = output<U[]>();
 
-    public override get filteredOptions():T[] {
-        if (this.maxSelectedReached) {
-            // If we have reached the maximum number of selections, then empty the results completely.
+    public override readonly filteredOptions = computed(() => {
+        if (this.maxSelectedReached()) {
             return [];
         }
 
-        const searchResults:T[] = this.searchService.results;
+        const searchResults = this.searchService.results();
+        // Selected options are not shown again while labels are visible.
+        return this.hasLabels()
+            ? searchResults.filter(result => !this.selectedOptions().includes(result))
+            : searchResults;
+    });
 
-        if (!this.hasLabels) {
-            return searchResults;
-        } else {
-            // Returns the search results \ selected options.
-            return searchResults
-                .filter(r => this.selectedOptions.find(o => r === o) == undefined);
-        }
-    }
+    public override readonly availableOptions = this.filteredOptions;
 
-    public override get availableOptions():T[] {
-        return this.filteredOptions;
-    }
+    public readonly hasLabels = input(true);
 
-    private _hasLabels!:boolean;
+    public readonly placeholder = input<string | undefined>();
 
-    @Input()
-    public get hasLabels():boolean {
-        return this._hasLabels;
-    }
+    public readonly placeholderText = computed(() =>
+        this.placeholder() || this.localeValues().multi.placeholder);
 
-    public set hasLabels(hasLabels:boolean) {
-        this._hasLabels = hasLabels;
-    }
+    public readonly maxSelected = input<number | undefined>();
 
-    private _placeholder!:string;
+    public readonly maxSelectedReached = computed(() =>
+        this.maxSelected() !== undefined && this.selectedOptions().length === this.maxSelected());
 
-    @Input()
-    public get placeholder():string {
-        return this._placeholder || this.localeValues.multi.placeholder;
-    }
+    public readonly maxSelectedMessage = computed(() =>
+        this._localizationService.interpolate(
+            this.localeValues().multi.maxSelectedMessage,
+            [["max", this.maxSelected()!.toString()]]));
 
-    public set placeholder(placeholder:string) {
-        this._placeholder = placeholder;
-    }
-
-    @Input()
-    public maxSelected!:number;
-
-    public get maxSelectedReached():boolean {
-        if (this.maxSelected == undefined) {
-            // If there is no maximum then we can immediately return.
-            return false;
-        }
-        return this.selectedOptions.length === this.maxSelected;
-    }
-
-    public get maxSelectedMessage():string {
-        return this._localizationService.interpolate(
-            this.localeValues.multi.maxSelectedMessage,
-            [["max", this.maxSelected.toString()]]);
-    }
-
-    public get selectedMessage():string {
-        return this._localizationService.interpolate(
-            this.localeValues.multi.selectedMessage,
-            [["count", this.selectedOptions.length.toString()]]);
-    }
-
-    @HostBinding("class.multiple")
-    public override readonly hasClasses:boolean;
-
-    constructor() {
-        super();
-
-        this.selectedOptions = [];
-        this.selectedOptionsChange = new EventEmitter<U[]>();
-
-        this.hasLabels = true;
-        this.hasClasses = true;
-    }
+    public readonly selectedMessage = computed(() =>
+        this._localizationService.interpolate(
+            this.localeValues().multi.selectedMessage,
+            [["count", this.selectedOptions().length.toString()]]));
 
     protected override optionsUpdateHook():void {
-        if (!this._writtenOptions && this.selectedOptions.length > 0) {
-            // We need to check the options still exist.
-            this.writeValue(this.selectedOptions.map(o => this.valueGetter(o)));
+        if (!this._writtenOptions && this.selectedOptions().length > 0) {
+            this.writeValue(this.selectedOptions().map(option => this.valueGetter(option)));
         }
 
-        if (this._writtenOptions && this.searchService.options.length > 0) {
-            // If there were values written by ngModel before the options had been loaded, this runs to fix it.
-            this.selectedOptions = this._writtenOptions
-                // non-null assertion added here because Typescript doesn't recognise the non-null filter.
-                .map(v => this.findOption(this.searchService.options, v)!)
-                .filter(v => v != undefined);
+        if (this._writtenOptions && this.searchService.options().length > 0) {
+            this.selectedOptions.set(this._writtenOptions
+                .map(value => this.findOption(this.searchService.options(), value)!)
+                .filter(value => value != undefined));
 
-            if (this.selectedOptions.length === this._writtenOptions.length) {
+            if (this.selectedOptions().length === this._writtenOptions.length) {
                 this._writtenOptions = undefined;
             }
         }
@@ -139,79 +92,69 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
 
     protected override initialiseRenderedOption(option:SuiSelectOption<T>):void {
         super.initialiseRenderedOption(option);
-
-        // Boldens the item so it appears selected in the dropdown.
-        option.isActive = !this.hasLabels && this.selectedOptions.indexOf(option.value) !== -1;
+        option.isActive.set(!this.hasLabels() && this.selectedOptions().includes(option.value()));
     }
 
     public selectOption(option:T):void {
-        if (this.selectedOptions.indexOf(option) !== -1) {
+        if (this.selectedOptions().includes(option)) {
             this.deselectOption(option);
             return;
         }
-        this.selectedOptions.push(option);
-        this.selectedOptionsChange.emit(this.selectedOptions.map(o => this.valueGetter(o)));
+        this.selectedOptions.update(options => [...options, option]);
+        this.selectedOptionsChange.emit(this.selectedOptions().map(selected => this.valueGetter(selected)));
 
         this.resetQuery(false);
-
-        // Automatically refocus the search input for better keyboard accessibility.
+        // Keep keyboard selection in the search field.
         this.focus();
 
-        if (!this.hasLabels) {
-            this.onAvailableOptionsRendered();
+        if (!this.hasLabels()) {
+            this.onAvailableOptionsRendered(this._renderedOptions());
         }
     }
 
     public writeValue(values:U[]):void {
         if (values instanceof Array) {
-            if (this.searchService.options.length > 0) {
-                // If the options have already been loaded, we can immediately match the ngModel values to options.
-                this.selectedOptions = values
-                    // non-null assertion added here because Typescript doesn't recognise the non-null filter.
-                    .map(v => this.findOption(this.searchService.options, v)!)
-                    .filter(v => v != undefined);
+            if (this.searchService.options().length > 0) {
+                this.selectedOptions.set(values
+                    .map(value => this.findOption(this.searchService.options(), value)!)
+                    .filter(value => value != undefined));
             }
-            if (values.length > 0 && this.selectedOptions.length === 0) {
-                if (this.valueField && this.searchService.hasItemLookup) {
-                    // If the search service has a selected lookup function, make use of that to load the initial values.
+            if (values.length > 0 && this.selectedOptions().length === 0) {
+                if (this.valueField() && this.searchService.hasItemLookup()) {
                     this.searchService
                         .initialLookup(values)
-                        .then(items => this.selectedOptions = items);
+                        .then(items => this.selectedOptions.set(items));
                 } else {
-                    // Otherwise, cache the written value for when options are set.
                     this._writtenOptions = values;
                 }
             }
             if (values.length === 0) {
-                this.selectedOptions = [];
+                this.selectedOptions.set([]);
             }
         } else {
-            this.selectedOptions = [];
+            this.selectedOptions.set([]);
         }
     }
 
     public deselectOption(option:T):void {
-        // Update selected options to the previously selected options \ {option}.
-        this.selectedOptions = this.selectedOptions.filter(so => so !== option);
-        this.selectedOptionsChange.emit(this.selectedOptions.map(o => this.valueGetter(o)));
+        this.selectedOptions.update(options => options.filter(selected => selected !== option));
+        this.selectedOptionsChange.emit(this.selectedOptions().map(selected => this.valueGetter(selected)));
 
-        // Automatically refocus the search input for better keyboard accessibility.
+        // Return focus to the search field after removing a label.
         this.focus();
 
-        if (!this.hasLabels) {
-            this.onAvailableOptionsRendered();
+        if (!this.hasLabels()) {
+            this.onAvailableOptionsRendered(this._renderedOptions());
         }
     }
 
     public override onQueryInputKeydown(event:KeyboardEvent):void {
-        if (event.keyCode === KeyCode.Backspace && this.query === "" && this.selectedOptions.length > 0) {
-            // Deselect the rightmost option when the user presses backspace in the search input.
-            this.deselectOption(this.selectedOptions[this.selectedOptions.length - 1]);
+        if (event.keyCode === KeyCode.Backspace && this.query() === "" && this.selectedOptions().length > 0) {
+            this.deselectOption(this.selectedOptions()[this.selectedOptions().length - 1]);
         }
     }
 }
 
-// Value accessor directive for the select to support ngModel.
 @Directive({
     selector: "sui-multi-select",
     host: {
@@ -223,7 +166,6 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
 export class SuiMultiSelectValueAccessor<T, U> extends CustomValueAccessor<U[], SuiMultiSelect<T, U>> {
     constructor() {
         const host = inject<SuiMultiSelect<T, U>>(SuiMultiSelect);
-
         super(host);
     }
 }

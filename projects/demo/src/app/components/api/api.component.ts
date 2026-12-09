@@ -17,6 +17,7 @@ export interface IApiEvent {
 
 export interface IApi {
     selector:string;
+    description?:string;
     properties?:IApiProperty[];
     events?:IApiEvent[];
 }

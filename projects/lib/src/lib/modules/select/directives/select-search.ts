@@ -1,29 +1,23 @@
-import {Directive, ElementRef, EventEmitter, HostBinding, HostListener, inject, Renderer2} from '@angular/core';
+import {Directive, ElementRef, HostListener, inject, output, Renderer2} from '@angular/core';
 
-@Directive({ selector: "input[suiSelectSearch]" })
+@Directive({
+    selector: "input[suiSelectSearch]",
+    host: {
+        "[class.search]": "true",
+        "[attr.autocomplete]": "'off'"
+    }
+})
 export class SuiSelectSearch {
     private _renderer = inject(Renderer2);
     private _element = inject(ElementRef);
 
-    @HostBinding("class.search")
-    public readonly hasClasses:boolean;
-
-    @HostBinding("attr.autocomplete")
-    public readonly autoComplete:string;
+    // eslint-disable-next-line @angular-eslint/no-output-on-prefix -- Keep the public output property name.
+    public readonly onQueryUpdated = output<string>();
+    // eslint-disable-next-line @angular-eslint/no-output-on-prefix -- Keep the public output property name.
+    public readonly onQueryKeyDown = output<KeyboardEvent>();
 
     public set query(query:string) {
         this._renderer.setProperty(this._element.nativeElement, "value", query);
-    }
-
-    public onQueryUpdated:EventEmitter<string>;
-    public onQueryKeyDown:EventEmitter<KeyboardEvent>;
-
-    constructor() {
-        this.onQueryUpdated = new EventEmitter<string>();
-        this.onQueryKeyDown = new EventEmitter<KeyboardEvent>();
-
-        this.hasClasses = true;
-        this.autoComplete = "off";
     }
 
     @HostListener("input", ["$event"])

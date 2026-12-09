@@ -1,14 +1,17 @@
 <!-- Dropdown icon -->
-<i class="{{ icon }} icon" (click)="onCaretClick($event)"></i>
+<i class="{{ icon() }} icon" role="button" aria-label="Toggle options" tabindex="0"
+  (click)="onCaretClick($event)"
+  (keydown.enter)="onCaretKeydown($event)"
+  (keydown.space)="onCaretKeydown($event)"></i>
 
-@if (hasLabels) {
+@if (hasLabels()) {
   <!-- Multi-select labels -->
-  @for (selected of selectedOptions; track selected) {
+  @for (selected of selectedOptions(); track selected) {
     <sui-multi-select-label
       [value]="selected"
-      [query]="query"
-      [formatter]="configuredFormatter"
-      [template]="optionTemplate"
+      [query]="query()"
+      [formatter]="configuredFormatter()"
+      [template]="optionTemplate()"
     (deselected)="deselectOption($event)"></sui-multi-select-label>
   }
 }
@@ -16,18 +19,18 @@
 <!-- Query input -->
 <input suiSelectSearch
   type="text"
-  [hidden]="!isSearchable || isSearchExternal">
+  [hidden]="!hasSearchClass()">
 
 <!-- Helper text -->
 <div class="text"
-  [class.default]="hasLabels"
-  [class.filtered]="!!query && !isSearchExternal">
+  [class.default]="hasLabels()"
+  [class.filtered]="!!query() && !isSearchExternal()">
 
   <!-- Placeholder text -->
-  @if (hasLabels) {
-    {{ placeholder }}
+  @if (hasLabels()) {
+    {{ placeholderText() }}
   } @else {
-    {{ selectedMessage }}
+    {{ selectedMessage() }}
   }
 
   <!-- Summary shown when labels are hidden -->
@@ -36,16 +39,17 @@
 <!-- Select dropdown menu -->
 <div class="menu"
   suiDropdownMenu
-  [menuTransition]="transition"
-  [menuTransitionDuration]="transitionDuration"
+  [attr.aria-busy]="isSearching()"
+  [menuTransition]="transition()"
+  [menuTransitionDuration]="transitionDuration()"
   [menuAutoSelectFirst]="true">
 
   <ng-content></ng-content>
-  @if (!availableOptions.length) {
-    @if (maxSelectedReached) {
-      <div class="message">{{ maxSelectedMessage }}</div>
+  @if (!availableOptions().length) {
+    @if (maxSelectedReached()) {
+      <div class="message">{{ maxSelectedMessage() }}</div>
     } @else {
-      <div class="message">{{ localeValues.noResultsMessage }}</div>
+      <div class="message">{{ localeValues().noResultsMessage }}</div>
     }
   }
 </div>

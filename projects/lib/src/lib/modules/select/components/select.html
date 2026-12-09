@@ -1,32 +1,36 @@
 <!-- Query input -->
 <input suiSelectSearch
   type="text"
-  [hidden]="!isSearchable || isSearchExternal">
+  [hidden]="!hasSearchClass()">
 
 <!-- Placeholder text -->
-@if (selectedOption == undefined) {
-  <div class="default text" [class.filtered]="query">{{ placeholder }}</div>
+@if (selectedOption() == undefined) {
+  <div class="default text" [class.filtered]="query()">{{ placeholderText() }}</div>
 }
 <!-- Selected item -->
-<div class="text" [class.filtered]="query || selectedOption == undefined">
+<div class="text" [class.filtered]="query() || selectedOption() == undefined">
   <span #optionTemplateSibling></span>
-  @if (!optionTemplate && selectedOption != undefined) {
-    <span [innerHTML]="configuredFormatter(selectedOption)"></span>
+  @if (!optionTemplate() && selectedOption() != undefined) {
+    <span [innerHTML]="configuredFormatter()(selectedOption()!)"></span>
   }
 </div>
 <!-- Dropdown icon -->
-<i class="{{ icon }} icon" (click)="onCaretClick($event)"></i>
+<i class="{{ icon() }} icon" role="button" aria-label="Toggle options" tabindex="0"
+  (click)="onCaretClick($event)"
+  (keydown.enter)="onCaretKeydown($event)"
+  (keydown.space)="onCaretKeydown($event)"></i>
 <!-- Select dropdown menu -->
 <div class="menu"
   suiDropdownMenu
-  [menuTransition]="transition"
-  [menuTransitionDuration]="transitionDuration"
-  [menuAutoSelectFirst]="isSearchable">
+  [attr.aria-busy]="isSearching()"
+  [menuTransition]="transition()"
+  [menuTransitionDuration]="transitionDuration()"
+  [menuAutoSelectFirst]="hasSearchClass()">
 
   <ng-content></ng-content>
-  @if (isSearchable && availableOptions.length === 0) {
+  @if (hasSearchClass() && availableOptions().length === 0) {
     <div class="message">
-      {{ localeValues.noResultsMessage }}
+      {{ localeValues().noResultsMessage }}
     </div>
   }
 </div>
