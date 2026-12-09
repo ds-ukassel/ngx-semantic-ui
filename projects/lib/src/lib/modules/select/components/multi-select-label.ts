@@ -25,7 +25,9 @@ export class SuiMultiSelectLabel<T> extends SuiTransition {
 
     public readonly query = input<string | undefined>();
 
-    public readonly deselected = output<T>();
+    // Keep the public property name while exposing the existing `deselected` event.
+    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
+    public readonly onDeselected = output<T>({alias: "deselected"});
 
     public readonly formatter = input.required<(obj:T) => string>();
 
@@ -59,7 +61,7 @@ export class SuiMultiSelectLabel<T> extends SuiTransition {
         e.eventHandled = true;
         this._transitionController.animate(
             new Transition("scale", 100, TransitionDirection.Out, () =>
-                this.deselected.emit(this.value())));
+                this.onDeselected.emit(this.value())));
     }
 
     public onDeselectKeydown(e:Event):void {
@@ -67,7 +69,7 @@ export class SuiMultiSelectLabel<T> extends SuiTransition {
         e.stopPropagation();
         this._transitionController.animate(
             new Transition("scale", 100, TransitionDirection.Out, () =>
-                this.deselected.emit(this.value())));
+                this.onDeselected.emit(this.value())));
     }
 
     @HostListener("keypress", ["$event"])

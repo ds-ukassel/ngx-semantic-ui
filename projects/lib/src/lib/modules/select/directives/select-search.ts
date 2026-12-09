@@ -11,11 +11,10 @@ export class SuiSelectSearch {
     private _renderer = inject(Renderer2);
     private _element = inject(ElementRef);
 
-    // Keep the existing event names while exposing output refs with idiomatic property names.
-    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
-    public readonly queryUpdated = output<string>({alias: "onQueryUpdated"});
-    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
-    public readonly queryKeyDown = output<KeyboardEvent>({alias: "onQueryKeyDown"});
+    // eslint-disable-next-line @angular-eslint/no-output-on-prefix -- Keep the public output property name.
+    public readonly onQueryUpdated = output<string>();
+    // eslint-disable-next-line @angular-eslint/no-output-on-prefix -- Keep the public output property name.
+    public readonly onQueryKeyDown = output<KeyboardEvent>();
 
     public set query(query:string) {
         this._renderer.setProperty(this._element.nativeElement, "value", query);
@@ -27,12 +26,12 @@ export class SuiSelectSearch {
     }
 
     public updateQuery(query:string):void {
-        this.queryUpdated.emit(query);
+        this.onQueryUpdated.emit(query);
     }
 
     @HostListener("keydown", ["$event"])
     public onKeyDown(e:KeyboardEvent):void {
-        this.queryKeyDown.emit(e);
+        this.onQueryKeyDown.emit(e);
     }
 
     public focus():void {

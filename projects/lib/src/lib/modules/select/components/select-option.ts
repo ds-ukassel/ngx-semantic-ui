@@ -22,9 +22,8 @@ import {SuiDropdownMenuItem} from '../../dropdown/internal';
 export class SuiSelectOption<T> extends SuiDropdownMenuItem {
     public readonly value = input.required<T>();
 
-    // Keep the documented output name while using an idiomatic signal output property.
-    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
-    public readonly selected = output<T>({alias: "onSelected"});
+    // eslint-disable-next-line @angular-eslint/no-output-on-prefix -- Keep the public output property name.
+    public readonly onSelected = output<T>();
 
     public readonly isActive = signal(false);
 
@@ -40,6 +39,6 @@ export class SuiSelectOption<T> extends SuiDropdownMenuItem {
     @HostListener("click", ["$event"])
     public onClick(e:HandledEvent):void {
         e.eventHandled = true;
-        setTimeout(() => this.selected.emit(this.value()));
+        setTimeout(() => this.onSelected.emit(this.value()));
     }
 }

@@ -150,7 +150,9 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     public readonly transitionDuration = input(200);
 
-    public readonly touched = output<void>();
+    // Keep the public property name while exposing the existing `touched` event.
+    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
+    public readonly onTouched = output<void>({alias: "touched"});
 
     constructor() {
         this.dropdownService = new DropdownService();
@@ -216,8 +218,8 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
         const searchInput = this.searchInput();
         if (searchInput) {
             this._subscriptions.push(
-                searchInput.queryUpdated.subscribe(query => this.setQuery(query)),
-                searchInput.queryKeyDown.subscribe(event => this.onQueryInputKeydown(event))
+                searchInput.onQueryUpdated.subscribe(query => this.setQuery(query)),
+                searchInput.onQueryKeyDown.subscribe(event => this.onQueryInputKeydown(event))
             );
         }
     }
@@ -260,7 +262,7 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
         options.forEach(option => {
             this.initialiseRenderedOption(option);
             this._renderedSubscriptions.push(
-                option.selected.subscribe(() => this.selectOption(option.value()))
+                option.onSelected.subscribe(() => this.selectOption(option.value()))
             );
         });
 
@@ -326,7 +328,7 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     public onFocusOut(e:IFocusEvent):void {
         if (!this._element.nativeElement.contains(e.relatedTarget)) {
             this.dropdownService.setOpenState(false);
-            this.touched.emit();
+            this.onTouched.emit();
         }
     }
 

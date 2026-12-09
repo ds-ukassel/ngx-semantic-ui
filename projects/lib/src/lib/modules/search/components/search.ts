@@ -38,7 +38,7 @@ export interface IResultContext<T> extends ITemplateRefContext<T> {
     template: `
 <div class="ui input" [class.icon]="hasIcon()">
   <input class="prompt" type="text" [attr.placeholder]="placeholderText()" autocomplete="off"
-    [ngModel]="searchService.query()" (ngModelChange)="updateQuery($event)">
+    [ngModel]="query()" (ngModelChange)="updateQuery($event)">
   @if (hasIcon()) {
     <i class="search icon"></i>
   }
@@ -54,7 +54,7 @@ export interface IResultContext<T> extends ITemplateRefContext<T> {
     <sui-search-result
       class="item"
       [value]="result"
-      [query]="searchService.query()"
+      [query]="query()"
       [formatter]="formattedResult()"
       [template]="resultTemplate()"
     (click)="select(result)"></sui-search-result>
@@ -88,6 +88,8 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
 
     public readonly dropdownService = new DropdownService();
     public readonly searchService = new SearchService<T, T>();
+
+    public readonly query = this.searchService.query.asReadonly();
 
     protected readonly _menu = viewChild.required(SuiDropdownMenu);
 
@@ -148,7 +150,9 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
 
     public readonly selectedResult = signal<T | undefined>(undefined);
 
-    public readonly resultSelected = output<T>();
+    // Keep the public property name while exposing the existing `resultSelected` event.
+    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
+    public readonly onResultSelected = output<T>({alias: "resultSelected"});
 
     public readonly transition = input("scale");
 
@@ -213,7 +217,7 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
     }
 
     public select(result:T):void {
-        this.resultSelected.emit(result);
+        this.onResultSelected.emit(result);
         this.dropdownService.setOpenState(false);
 
         if (this.retainSelectedResult()) {
