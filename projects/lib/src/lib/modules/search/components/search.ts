@@ -86,10 +86,14 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
     private readonly _element = inject(ElementRef);
     private readonly _localizationService = inject(SuiLocalizationService);
 
-    public readonly dropdownService = new DropdownService();
-    public readonly searchService = new SearchService<T, T>();
+    public dropdownService = new DropdownService();
+    public searchService = new SearchService<T, T>();
 
     public readonly query = this.searchService.query.asReadonly();
+
+    public readonly hasClasses = true;
+
+    public readonly tabindex = 0;
 
     protected readonly _menu = viewChild.required(SuiDropdownMenu);
 

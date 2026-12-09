@@ -47,6 +47,8 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     public dropdownService:DropdownService;
     public searchService:SearchService<T, U>;
 
+    public readonly hasClasses = true;
+
     protected _menu = viewChild(SuiDropdownMenu);
 
     protected _renderedOptions = contentChildren(SuiSelectOption, { descendants: true });
