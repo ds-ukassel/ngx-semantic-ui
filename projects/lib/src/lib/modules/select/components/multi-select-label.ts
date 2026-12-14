@@ -48,18 +48,6 @@ export class SuiMultiSelectLabel<T> extends SuiTransition {
         this.animateDeselection();
     }
 
-    public onDeselectKeydown(e:Event):void {
-        this.handleDeselectKeyEvent(e, true);
-    }
-
-    public onDeselectSpaceKeydown(e:Event):void {
-        this.handleDeselectKeyEvent(e, false);
-    }
-
-    public onDeselectKeyup(e:Event):void {
-        this.handleDeselectKeyEvent(e, true);
-    }
-
     private handleDeselectKeyEvent(e:Event, activate:boolean):void {
         e.preventDefault();
         e.stopPropagation();

@@ -1,11 +1,17 @@
-<ng-container [ngTemplateOutlet]="template()"
-  [ngTemplateOutletContext]="{ $implicit: value(), query: query() }"></ng-container>
+<ng-container
+  [ngTemplateOutlet]="template()"
+  [ngTemplateOutletContext]="{ $implicit: value(), query: query() }"
+></ng-container>
 @if (!template()) {
   <span [innerHTML]="formatter()(value())"></span>
 }
-<!-- Enter activates on keydown; Space prevents scrolling on keydown and activates on keyup, like a native button. -->
-<i class="delete icon" role="button" aria-label="Remove selected option" tabindex="0"
+<i
+  class="delete icon"
+  role="button"
+  aria-label="Remove selected option"
+  tabindex="0"
   (click)="deselectOption($event)"
-  (keydown.enter)="onDeselectKeydown($event)"
-  (keydown.space)="onDeselectSpaceKeydown($event)"
-  (keyup.space)="onDeselectKeyup($event)"></i>
+  (keydown.enter)="this.handleDeselectKeyEvent($event, true); // Enter activates on keydown to prevent page scrolling"
+  (keydown.space)="this.handleDeselectKeyEvent($event, false); // Space prevents scrolling on keydown"
+  (keyup.space)="this.handleDeselectKeyEvent($event, true); // Space activates on keyup"
+></i>
