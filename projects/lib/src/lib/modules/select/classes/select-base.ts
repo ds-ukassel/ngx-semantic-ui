@@ -5,6 +5,7 @@ import {
   contentChild,
   contentChildren,
   Directive,
+  DestroyRef,
   effect,
   ElementRef,
   HostListener,
@@ -18,6 +19,7 @@ import {
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ISelectLocaleValues, RecursivePartial, SuiLocalizationService} from '../../../behaviors/localization/internal';
 import {HandledEvent, IFocusEvent, ITemplateRefContext, KeyCode, Util} from '../../../misc/util/internal';
 import {DropdownService, SuiDropdownMenu} from '../../dropdown/internal';
@@ -44,6 +46,7 @@ export interface IOptionContext<T> extends ITemplateRefContext<T> {
 })
 export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     private _element = inject(ElementRef);
+    private _destroyRef = inject(DestroyRef);
     protected _localizationService = inject(SuiLocalizationService);
 
     public dropdownService:DropdownService;
@@ -57,7 +60,6 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     protected _renderedOptions = contentChildren(SuiSelectOption, { descendants: true });
 
     private _renderedSubscriptions:{unsubscribe():void}[];
-    private _subscriptions:{unsubscribe():void}[];
 
     private readonly _isOpen = signal(false);
 
@@ -168,12 +170,11 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
         // Empty queries return all options.
         this.searchService = new SearchService<T, U>(true);
         this._renderedSubscriptions = [];
-        this._subscriptions = [];
 
-        this._subscriptions.push(
-            this.dropdownService.isOpenChange.subscribe(isOpen => this._isOpen.set(isOpen)),
-            this._localizationService.onLanguageUpdate.subscribe(() => this.onLocaleUpdate())
-        );
+        this.dropdownService.isOpenChange.pipe(takeUntilDestroyed(this._destroyRef))
+            .subscribe(isOpen => this._isOpen.set(isOpen));
+        this._localizationService.onLanguageUpdate.pipe(takeUntilDestroyed(this._destroyRef))
+            .subscribe(() => this.onLocaleUpdate());
 
         effect(() => {
             const options = this.options();
@@ -229,10 +230,12 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
         const searchInput = this.searchInput();
         if (searchInput) {
-            this._subscriptions.push(
-                searchInput.queryUpdated.subscribe(query => this.setQuery(query)),
-                searchInput.queryKeyDown.subscribe(event => this.onQueryInputKeydown(event))
-            );
+            const queryUpdated = searchInput.queryUpdated.subscribe(query => this.setQuery(query));
+            const queryKeyDown = searchInput.queryKeyDown.subscribe(event => this.onQueryInputKeydown(event));
+            this._destroyRef.onDestroy(() => {
+                queryUpdated.unsubscribe();
+                queryKeyDown.unsubscribe();
+            });
         }
     }
 
@@ -394,6 +397,5 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     public ngOnDestroy():void {
         this._renderedSubscriptions.forEach(subscription => subscription.unsubscribe());
-        this._subscriptions.forEach(subscription => subscription.unsubscribe());
     }
 }

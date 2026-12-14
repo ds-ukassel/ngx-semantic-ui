@@ -21,9 +21,12 @@ export class SuiMultiSelectLabel<T> extends SuiTransition {
 
     public readonly query = input<string | undefined>();
 
-    // Keep the public property name while exposing the existing `deselected` event.
-    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
-    public readonly onDeselected = output<T>({alias: "deselected"});
+    public readonly deselected = output<T>();
+
+    /** @deprecated Use deselected. */
+    public get onDeselected() {
+        return this.deselected;
+    }
 
     public readonly formatter = input.required<(obj:T) => string>();
 
@@ -65,7 +68,7 @@ export class SuiMultiSelectLabel<T> extends SuiTransition {
     private animateDeselection():void {
         this._transitionController.animate(
             new Transition("scale", 100, TransitionDirection.Out, () =>
-                this.onDeselected.emit(this.value())));
+                this.deselected.emit(this.value())));
     }
 
     // Keep the generated keypress from reaching the select's legacy Enter handler.
