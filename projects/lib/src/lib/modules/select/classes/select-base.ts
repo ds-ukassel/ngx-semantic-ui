@@ -11,7 +11,6 @@ import {
   HostListener,
   inject,
   input,
-  OnDestroy,
   output,
   signal,
   TemplateRef,
@@ -44,7 +43,7 @@ export interface IOptionContext<T> extends ITemplateRefContext<T> {
         "[class.disabled]": "isDisabled()"
     }
 })
-export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
+export abstract class SuiSelectBase<T, U> implements AfterViewInit {
     private _element = inject(ElementRef);
     private _destroyRef = inject(DestroyRef);
     protected _localizationService = inject(SuiLocalizationService);
@@ -58,8 +57,6 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     // Keep track of rendered options, including ones produced by structural directives.
     protected _renderedOptions = contentChildren(SuiSelectOption, { descendants: true });
-
-    private _renderedSubscriptions:{unsubscribe():void}[];
 
     private readonly _isOpen = signal(false);
 
@@ -169,8 +166,6 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
         this.dropdownService = new DropdownService();
         // Empty queries return all options.
         this.searchService = new SearchService<T, U>(true);
-        this._renderedSubscriptions = [];
-
         this.dropdownService.isOpenChange.pipe(takeUntilDestroyed(this._destroyRef))
             .subscribe(isOpen => this._isOpen.set(isOpen));
         this._localizationService.onLanguageUpdate.pipe(takeUntilDestroyed(this._destroyRef))
@@ -213,8 +208,12 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
         effect(() => this.dropdownService.setDisabledState(this.isDisabled()));
 
-        effect(() => {
+        effect(onCleanup => {
             const options = this._renderedOptions();
+            const subscriptions = options.map(option =>
+                option.onSelected.subscribe(() => this.selectOption(option.value())));
+            onCleanup(() => subscriptions.forEach(subscription => subscription.unsubscribe()));
+
             untracked(() => this.onAvailableOptionsRendered(options));
         });
     }
@@ -273,17 +272,10 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     }
 
     protected onAvailableOptionsRendered(options:readonly SuiSelectOption<T>[]):void {
-        // Clear old subscriptions to avoid retaining options removed from large lists.
-        this._renderedSubscriptions.forEach(subscription => subscription.unsubscribe());
-        this._renderedSubscriptions = [];
-
         this._menu()?.setItems(options);
 
         options.forEach(option => {
             this.initialiseRenderedOption(option);
-            this._renderedSubscriptions.push(
-                option.onSelected.subscribe(() => this.selectOption(option.value()))
-            );
         });
 
         if (this.searchService.options().length === 0 && !this.searchService.optionsLookup()) {
@@ -393,9 +385,5 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
             $implicit: value,
             query: this.query()
         });
-    }
-
-    public ngOnDestroy():void {
-        this._renderedSubscriptions.forEach(subscription => subscription.unsubscribe());
     }
 }
