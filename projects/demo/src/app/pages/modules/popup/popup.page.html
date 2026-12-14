@@ -42,7 +42,7 @@
       <example-popup-placement class="ui cards" [position]="position"></example-popup-placement>
       <br>
         <sui-select class="selection" [(ngModel)]="position" [options]="placements" [isSearchable]="true" #placementSelect>
-          @for (p of placementSelect.availableOptions; track p) {
+          @for (p of placementSelect.availableOptions(); track p) {
             <sui-select-option [value]="p"></sui-select-option>
           }
         </sui-select>

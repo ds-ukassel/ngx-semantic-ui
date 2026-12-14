@@ -1,90 +1,73 @@
 import {
-  ChangeDetectionStrategy,
   Component,
-  EventEmitter,
-  HostBinding,
   HostListener,
-  inject,
-  Input,
-  Output,
+  input,
+  output,
   TemplateRef,
-  ViewChild,
-  ViewContainerRef,
 } from '@angular/core';
-import {HandledEvent, SuiComponentFactory} from '../../../misc/util/internal';
+import {NgTemplateOutlet} from '@angular/common';
+import {HandledEvent} from '../../../misc/util/internal';
 import {SuiTransition, Transition, TransitionController, TransitionDirection} from '../../transition/internal';
 import {IOptionContext} from '../classes/select-base';
 
 @Component({
   selector: "sui-multi-select-label",
   templateUrl: './multi-select-label.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [],
+  imports: [NgTemplateOutlet],
+  host: {"class": "ui label"}
 })
 export class SuiMultiSelectLabel<T> extends SuiTransition {
-    componentFactory = inject(SuiComponentFactory);
+    public readonly value = input.required<T>();
 
-    // Sets the Semantic UI classes on the host element.
-    // Doing it on the host enables use in menus etc.
-    @HostBinding("class.ui")
-    @HostBinding("class.label")
-    public readonly hasClasses:boolean;
+    public readonly query = input<string | undefined>();
+
+    public readonly deselected = output<T>();
+
+    /** @deprecated Use deselected. */
+    public get onDeselected() {
+        return this.deselected;
+    }
+
+    public readonly formatter = input.required<(obj:T) => string>();
+
+    public readonly template = input<TemplateRef<IOptionContext<T>> | undefined>();
 
     private _transitionController:TransitionController;
-
-    @Input()
-    public value!:T;
-
-    @Input()
-    public query?:string;
-
-    @Output("deselected")
-    public onDeselected:EventEmitter<T>;
-
-    @Input()
-    public formatter!:(obj:T) => string;
-
-    private _template?:TemplateRef<IOptionContext<T>>;
-
-    @Input()
-    public get template():TemplateRef<IOptionContext<T>> | undefined {
-        return this._template;
-    }
-
-    public set template(template:TemplateRef<IOptionContext<T>> | undefined) {
-        this._template = template;
-        if (this.template) {
-            this.componentFactory.createView(this.templateSibling, this.template, {
-                $implicit: this.value,
-                query: this.query
-            });
-        }
-    }
-
-    // Placeholder to draw template beside.
-    @ViewChild("templateSibling", { read: ViewContainerRef, static: true })
-    public templateSibling!:ViewContainerRef;
 
     constructor() {
         super();
 
-        // Initialise transition functionality.
+        // Animate labels in and out independently of the select dropdown.
         this._transitionController = new TransitionController(false, "inline-block");
         this.setTransitionController(this._transitionController);
-
-        this.onDeselected = new EventEmitter<T>();
-
-        this.hasClasses = true;
-
         this._transitionController.animate(new Transition("scale", 100, TransitionDirection.In));
     }
 
     public deselectOption(e:HandledEvent):void {
         e.eventHandled = true;
+        this.animateDeselection();
+    }
 
+    private handleDeselectKeyEvent(e:Event, activate:boolean):void {
+        e.preventDefault();
+        e.stopPropagation();
+        if (activate) {
+            this.animateDeselection();
+        }
+    }
+
+    private animateDeselection():void {
         this._transitionController.animate(
             new Transition("scale", 100, TransitionDirection.Out, () =>
-                this.onDeselected.emit(this.value)));
+                this.deselected.emit(this.value())));
+    }
+
+    // Keep the generated keypress from reaching the select's legacy Enter handler.
+    @HostListener("keypress", ["$event"])
+    public onKeyPress(e:KeyboardEvent):void {
+        if (e.key === "Enter" || e.key === " ") {
+            e.stopPropagation();
+        }
     }
 
     @HostListener("click", ["$event"])

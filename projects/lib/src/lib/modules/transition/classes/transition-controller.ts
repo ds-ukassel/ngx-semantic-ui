@@ -1,4 +1,4 @@
-import { Renderer2, ElementRef, ChangeDetectorRef } from "@angular/core";
+import { Renderer2, ElementRef, signal } from "@angular/core";
 import { Transition, TransitionDirection } from "./transition";
 
 export class TransitionController {
@@ -6,11 +6,9 @@ export class TransitionController {
 
     private _element!:ElementRef;
 
-    private _changeDetector!:ChangeDetectorRef;
-
     // Used to delay animations until we have an element to animate.
     private get _isReady():boolean {
-        return this._renderer != undefined && this._element != undefined && this._changeDetector != undefined;
+        return this._renderer != undefined && this._element != undefined;
     }
 
     // Sets the 'display' style when visible.
@@ -26,18 +24,14 @@ export class TransitionController {
     }
 
     // Set when the element is visible, and while it is transitioning out.
-    private _isVisible:boolean;
+    private readonly _isVisible = signal(false);
 
-    public get isVisible():boolean {
-        return this._isVisible;
-    }
+    public readonly isVisible = this._isVisible.asReadonly();
 
     // Set when the element is hidden, and not while it is transitioning.
-    private _isHidden:boolean;
+    private readonly _isHidden = signal(true);
 
-    public get isHidden():boolean {
-        return this._isHidden;
-    }
+    public readonly isHidden = this._isHidden.asReadonly();
 
     // Gets the first transition in the queue.
     private get _queueFirst():Transition {
@@ -54,8 +48,8 @@ export class TransitionController {
 
     constructor(isInitiallyVisible = true, display = "block") {
         // isInitiallyVisible sets whether the element starts out visible.
-        this._isVisible = isInitiallyVisible;
-        this._isHidden = !this._isVisible;
+        this._isVisible.set(isInitiallyVisible);
+        this._isHidden.set(!isInitiallyVisible);
 
         this._display = display;
         this._queue = [];
@@ -75,12 +69,6 @@ export class TransitionController {
         this.performTransition();
     }
 
-    // Sets the change detector to detect changes when using ChangeDetectionStrategy.OnPush.
-    public registerChangeDetector(changeDetector:ChangeDetectorRef):void {
-        this._changeDetector = changeDetector;
-        this.performTransition();
-    }
-
     public animate(transition:Transition):void {
         // Test if transition is one of the list that doesn't change the visible state.
         // Should these eventually become classes?
@@ -89,7 +77,7 @@ export class TransitionController {
             transition.direction = TransitionDirection.Static;
         } else if (transition.direction == undefined || transition.direction === TransitionDirection.Either) {
             // Set the direction to the opposite of the current visible state automatically if not set, or set to either direction.
-            transition.direction = this._isVisible ? TransitionDirection.Out : TransitionDirection.In;
+            transition.direction = this._isVisible() ? TransitionDirection.Out : TransitionDirection.In;
             if (this._queueLast) {
                 // If there is an transition in the queue already, set the direction to the opposite of the direction of that transition.
                 if (this._queueLast.direction === TransitionDirection.In) {
@@ -127,7 +115,7 @@ export class TransitionController {
 
         if (transition.direction === TransitionDirection.In) {
             // Unset hidden if we are transitioning in.
-            this._isHidden = false;
+            this._isHidden.set(false);
         }
 
         // Wait the length of the animation before calling the complete callback.
@@ -146,11 +134,11 @@ export class TransitionController {
 
         if (transition.direction === TransitionDirection.In) {
             // If we have just animated in, we are now visible.
-            this._isVisible = true;
+            this._isVisible.set(true);
         } else if (transition.direction === TransitionDirection.Out) {
             // If we have transitioned out, we should be invisible and hidden.
-            this._isVisible = false;
-            this._isHidden = true;
+            this._isVisible.set(false);
+            this._isHidden.set(true);
         }
 
         if (transition.onComplete) {
@@ -161,8 +149,6 @@ export class TransitionController {
         // Delete the transition from the queue.
         this._queue.shift();
         this._isAnimating = false;
-
-        this._changeDetector.markForCheck();
 
         // Immediately attempt to perform another transition.
         this.performTransition();

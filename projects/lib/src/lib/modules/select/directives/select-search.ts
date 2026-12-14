@@ -1,29 +1,33 @@
-import {Directive, ElementRef, EventEmitter, HostBinding, HostListener, inject, Renderer2} from '@angular/core';
+import {Directive, ElementRef, HostListener, inject, output, Renderer2} from '@angular/core';
 
-@Directive({ selector: "input[suiSelectSearch]" })
+@Directive({
+    selector: "input[suiSelectSearch]",
+    host: {
+        "[class.search]": "true",
+        "[attr.autocomplete]": "'off'"
+    }
+})
 export class SuiSelectSearch {
     private _renderer = inject(Renderer2);
     private _element = inject(ElementRef);
 
-    @HostBinding("class.search")
-    public readonly hasClasses:boolean;
+    // Keep the existing event names while using idiomatic signal output property names.
+    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
+    public readonly queryUpdated = output<string>({alias: "onQueryUpdated"});
+    /** @deprecated Use queryUpdated. */
+    public get onQueryUpdated() {
+        return this.queryUpdated;
+    }
 
-    @HostBinding("attr.autocomplete")
-    public readonly autoComplete:string;
+    // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
+    public readonly queryKeyDown = output<KeyboardEvent>({alias: "onQueryKeyDown"});
+    /** @deprecated Use queryKeyDown. */
+    public get onQueryKeyDown() {
+        return this.queryKeyDown;
+    }
 
     public set query(query:string) {
         this._renderer.setProperty(this._element.nativeElement, "value", query);
-    }
-
-    public onQueryUpdated:EventEmitter<string>;
-    public onQueryKeyDown:EventEmitter<KeyboardEvent>;
-
-    constructor() {
-        this.onQueryUpdated = new EventEmitter<string>();
-        this.onQueryKeyDown = new EventEmitter<KeyboardEvent>();
-
-        this.hasClasses = true;
-        this.autoComplete = "off";
     }
 
     @HostListener("input", ["$event"])
@@ -32,12 +36,12 @@ export class SuiSelectSearch {
     }
 
     public updateQuery(query:string):void {
-        this.onQueryUpdated.emit(query);
+        this.queryUpdated.emit(query);
     }
 
     @HostListener("keydown", ["$event"])
     public onKeyDown(e:KeyboardEvent):void {
-        this.onQueryKeyDown.emit(e);
+        this.queryKeyDown.emit(e);
     }
 
     public focus():void {
