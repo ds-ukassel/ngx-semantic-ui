@@ -1,4 +1,4 @@
-import {Component, provideZonelessChangeDetection} from '@angular/core';
+import {Component, provideZonelessChangeDetection, signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
 import {KeyCode} from '../../../misc/util/internal';
@@ -6,6 +6,7 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {SuiSelectModule} from '../select.module';
 import {SuiDropdownMenu} from '../../dropdown/directives/dropdown-menu';
 import {SuiMultiSelect} from './multi-select';
+import {SuiMultiSelectLabel} from './multi-select-label';
 import {SuiSelect} from './select';
 import {SuiSelectOption} from './select-option';
 
@@ -26,6 +27,20 @@ interface IOption {
 class SelectWithProjectedOptions {
     public first:IOption = { id: 1, name: "One" };
     public second:IOption = { id: 2, name: "Two" };
+}
+
+@Component({
+    imports: [SuiMultiSelectLabel],
+    template: `
+<ng-template #label let-value let-query="query">{{ value.name }}:{{ query }}</ng-template>
+<sui-multi-select-label [value]="value()" [query]="query()" [formatter]="formatter"
+  [template]="label"></sui-multi-select-label>
+`
+})
+class MultiSelectLabelHost {
+    public value = signal({id: 1, name: "One"});
+    public query = signal("first");
+    public formatter = (value: IOption) => value.name;
 }
 
 describe("Select", () => {
@@ -118,5 +133,17 @@ describe("Multi-select", () => {
 
         expect(multiSelect.selectedOptions()).toEqual([option]);
         expect(fixture.nativeElement.querySelector("sui-multi-select-label").textContent).toContain("One");
+    });
+
+    it("should update the label template context when its value or query changes", () => {
+        const labelFixture = TestBed.createComponent(MultiSelectLabelHost);
+        labelFixture.detectChanges();
+        expect(labelFixture.nativeElement.textContent).toContain("One:first");
+
+        labelFixture.componentInstance.value.set({id: 2, name: "Two"});
+        labelFixture.componentInstance.query.set("second");
+        labelFixture.detectChanges();
+
+        expect(labelFixture.nativeElement.textContent).toContain("Two:second");
     });
 });

@@ -40,6 +40,7 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
 
     public override readonly filteredOptions = computed(() => {
         if (this.maxSelectedReached()) {
+            // Hide all results once the selection limit is reached.
             return [];
         }
 
@@ -76,10 +77,12 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
 
     protected override optionsUpdateHook():void {
         if (!this._writtenOptions && this.selectedOptions().length > 0) {
+            // Re-match selections when options change, dropping options that are no longer available.
             this.writeValue(this.selectedOptions().map(option => this.valueGetter(option)));
         }
 
         if (this._writtenOptions && this.searchService.options().length > 0) {
+            // Values written before options loaded are matched once the options become available.
             this.selectedOptions.set(this._writtenOptions
                 .map(value => this.findOption(this.searchService.options(), value)!)
                 .filter(value => value != undefined));
@@ -115,16 +118,19 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
     public writeValue(values:U[]):void {
         if (values instanceof Array) {
             if (this.searchService.options().length > 0) {
+                // Match model values against the currently available options.
                 this.selectedOptions.set(values
                     .map(value => this.findOption(this.searchService.options(), value)!)
                     .filter(value => value != undefined));
             }
             if (values.length > 0 && this.selectedOptions().length === 0) {
                 if (this.valueField() && this.searchService.hasItemLookup()) {
+                    // Resolve values through the configured initial lookup.
                     this.searchService
                         .initialLookup(values)
                         .then(items => this.selectedOptions.set(items));
                 } else {
+                    // Defer matching until options become available.
                     this._writtenOptions = values;
                 }
             }
@@ -150,11 +156,13 @@ export class SuiMultiSelect<T, U> extends SuiSelectBase<T, U> implements ICustom
 
     public override onQueryInputKeydown(event:KeyboardEvent):void {
         if (event.keyCode === KeyCode.Backspace && this.query() === "" && this.selectedOptions().length > 0) {
+            // Remove the last selection when Backspace is pressed in an empty query.
             this.deselectOption(this.selectedOptions()[this.selectedOptions().length - 1]);
         }
     }
 }
 
+// Value accessor directive for the select to support ngModel.
 @Directive({
     selector: "sui-multi-select",
     host: {

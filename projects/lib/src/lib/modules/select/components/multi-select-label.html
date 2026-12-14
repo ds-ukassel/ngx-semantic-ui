@@ -1,8 +1,10 @@
-<span #templateSibling></span>
+<ng-container [ngTemplateOutlet]="template()"
+  [ngTemplateOutletContext]="{ $implicit: value(), query: query() }"></ng-container>
 @if (!template()) {
   <span [innerHTML]="formatter()(value())"></span>
 }
 <i class="delete icon" role="button" aria-label="Remove selected option" tabindex="0"
   (click)="deselectOption($event)"
   (keydown.enter)="onDeselectKeydown($event)"
-  (keydown.space)="onDeselectKeydown($event)"></i>
+  (keydown.space)="onDeselectSpaceKeydown($event)"
+  (keyup.space)="onDeselectKeyup($event)"></i>

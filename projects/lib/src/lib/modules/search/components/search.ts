@@ -30,6 +30,7 @@ export interface IResultContext<T> extends ITemplateRefContext<T> {
 @Component({
     selector: "sui-search",
     host: {
+        // Applying these classes to the host also supports searches inside menus.
         "class": "ui search",
         "[attr.tabindex]": "0",
         "[class.active]": "isActive()",
@@ -101,15 +102,16 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
 
     public readonly isActive = this._isOpen.asReadonly();
 
+    // Sets whether the search element has a visible search icon.
     public readonly hasIcon = input(true);
 
-    // Resets the query when the option list changes.
+    // Sets whether the query is reset when the options change.
     public readonly resetQueryOnChange = input(true);
 
-    // Allows results to be shown before a query is entered.
+    // Sets whether results can be displayed with an empty query.
     public readonly allowEmptyQuery = input(false);
 
-    // Uses the localized placeholder when no placeholder is supplied.
+    // Gets and sets the placeholder text displayed inside the text input.
     public readonly placeholder = input<string | undefined>();
 
     public readonly localeOverrides = input<RecursivePartial<ISearchLocaleValues>>({});
@@ -155,8 +157,10 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
     public readonly results = computed(() =>
         this.searchService.results().slice(0, this.maxResults()));
 
+    // Stores the selected result when retainSelectedResult is enabled.
     public readonly selectedResult = signal<T | undefined>(undefined);
 
+    // Emits whenever a new result is selected.
     // Keep the public property name while exposing the existing `resultSelected` event.
     // eslint-disable-next-line @angular-eslint/no-output-rename, @angular-eslint/no-output-on-prefix
     public readonly onResultSelected = output<T>({alias: "resultSelected"});
@@ -245,6 +249,7 @@ export class SuiSearch<T> implements AfterViewInit, OnDestroy {
     }
 
     private open():void {
+        // Avoid opening an empty results menu unless empty-query results are enabled.
         if (this.searchService.query().length > 0 || this.allowEmptyQuery()) {
             this.dropdownService.setOpenState(true);
         }

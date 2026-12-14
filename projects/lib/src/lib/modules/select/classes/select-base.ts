@@ -32,6 +32,7 @@ export interface IOptionContext<T> extends ITemplateRefContext<T> {
 // T is the option type; U is the value type bound through ngModel.
 @Directive({
     host: {
+        // Applying these classes to the host also supports selects inside menus.
         "class": "ui dropdown",
         "[class.active]": "isActive()",
         "[class.visible]": "isVisible()",
@@ -164,6 +165,7 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     constructor() {
         this.dropdownService = new DropdownService();
+        // Empty queries return all options.
         this.searchService = new SearchService<T, U>(true);
         this._renderedSubscriptions = [];
         this._subscriptions = [];
@@ -228,8 +230,8 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
         const searchInput = this.searchInput();
         if (searchInput) {
             this._subscriptions.push(
-                searchInput.onQueryUpdated.subscribe(query => this.setQuery(query)),
-                searchInput.onQueryKeyDown.subscribe(event => this.onQueryInputKeydown(event))
+                searchInput.queryUpdated.subscribe(query => this.setQuery(query)),
+                searchInput.queryKeyDown.subscribe(event => this.onQueryInputKeydown(event))
             );
         }
     }
@@ -327,7 +329,9 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     public onClick(e:HandledEvent):void {
         if (!e.eventHandled && !this.dropdownService.isAnimating) {
             e.eventHandled = true;
+            // Searchable selects stay open; other selects toggle.
             this.dropdownService.setOpenState(this.hasSearchClass() || !this.dropdownService.isOpen);
+            // Move focus to the search input when it is available.
             this.focus();
         }
     }
@@ -351,6 +355,8 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     @HostListener("keypress", ["$event"])
     public onKeyPress(e:KeyboardEvent):void {
         if (e.keyCode === KeyCode.Enter) {
+            // Enable opening the select with the keyboard alone.
+            // Use click directly because Renderer2 has no invokeElementMethod.
             this._element.nativeElement.click();
         }
     }
@@ -358,6 +364,8 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
     @HostListener("keydown", ["$event"])
     public onKeyDown(e:KeyboardEvent):void {
         if (!this.dropdownService.isOpen && e.keyCode === KeyCode.Down) {
+            // Enable opening the select with the keyboard alone.
+            // Use click directly because Renderer2 has no invokeElementMethod.
             this._element.nativeElement.click();
             e.preventDefault();
         }
@@ -367,6 +375,8 @@ export abstract class SuiSelectBase<T, U> implements AfterViewInit, OnDestroy {
 
     protected focus():void {
         if (this.hasSearchClass()) {
+            // Focus the search input only when the select is searchable.
+            // Renderer2 has no method for focusing an element.
             this.searchInput()?.focus();
         } else {
             this._element.nativeElement.focus();
