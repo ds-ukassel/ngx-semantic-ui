@@ -55,7 +55,7 @@ const exampleComponentTemplate = `
 <div class="field">
     <label>Modal Size:</label>
     <sui-select class="selection" [(ngModel)]="size" [options]="availableSizes" #sizes>
-        @for (s of sizes.availableOptions; track s) {
+        @for (s of sizes.availableOptions(); track s) {
             <sui-select-option [value]="s" />
         }
     </sui-select>

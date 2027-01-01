@@ -18,7 +18,7 @@ const exampleTemplate = `
                     valueField="code"
                     [isSearchable]="true"
                     #lang>
-            @for (l of lang.availableOptions; track l) {
+            @for (l of lang.availableOptions(); track l) {
                 <sui-select-option [value]="l" />
             }
         </sui-select>
